@@ -50,6 +50,12 @@ export default function Footer() {
                         return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33 2.78 2.78 0 0 0 1.94 2c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.33 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/></svg>;
                       case "github":
                         return <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"></path></svg>;
+                      case "crunchbase":
+                        return (
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M21.6 0H2.4C1.08 0 0 1.08 0 2.4v19.2C0 22.92 1.08 24 2.4 24h19.2c1.32 0 2.4-1.08 2.4-2.4V2.4C24 1.08 22.92 0 21.6 0zM11.2 15.6c-.7.6-1.6.9-2.7.9-2.2 0-3.9-1.7-3.9-4.5s1.7-4.5 3.9-4.5c1.1 0 2 .3 2.7.9l-1 1.6c-.5-.4-1-.6-1.7-.6-1.2 0-2.1 1-2.1 2.6s.9 2.6 2.1 2.6c.7 0 1.2-.2 1.7-.6l1 1.6zm8.3 0c-.7.6-1.6.9-2.7.9-2.2 0-3.9-1.7-3.9-4.5s1.7-4.5 3.9-4.5c1.1 0 2 .3 2.7.9l-1 1.6c-.5-.4-1-.6-1.7-.6-1.2 0-2.1 1-2.1 2.6s.9 2.6 2.1 2.6c.7 0 1.2-.2 1.7-.6l1 1.6z"/>
+                          </svg>
+                        );
                       default:
                         return <span className="text-[11px] font-bold capitalize">{name[0]}</span>;
                     }
@@ -69,13 +75,20 @@ export default function Footer() {
               <div key={category}>
                 <h4 className="font-semibold text-xs uppercase tracking-wider text-gray-400 mb-3.5">{category}</h4>
                 <ul className="space-y-2">
-                  {links.map((link) => (
-                    <li key={link.name}>
-                      <a href={link.href} className="text-[13px] text-gray-500 hover:text-primary-400 transition-colors duration-200">
-                        {link.name}
-                      </a>
-                    </li>
-                  ))}
+                  {links.map((link) => {
+                    const isExternal = link.href.startsWith("http");
+                    return (
+                      <li key={link.name}>
+                        <a
+                          href={link.href}
+                          {...(isExternal ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+                          className="text-[13px] text-gray-500 hover:text-primary-400 transition-colors duration-200"
+                        >
+                          {link.name}
+                        </a>
+                      </li>
+                    );
+                  })}
                 </ul>
               </div>
             ))}

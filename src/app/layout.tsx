@@ -27,18 +27,61 @@ export default function RootLayout({
   const structuredData = [
     {
       "@context": "https://schema.org",
+      "@type": "Organization",
+      "@id": `${siteConfig.url}/#organization`,
+      name: siteConfig.name,
+      legalName: siteConfig.name,
+      url: siteConfig.url,
+      logo: {
+        "@type": "ImageObject",
+        url: `${siteConfig.url}/icon-512x512.png`,
+        width: 512,
+        height: 512,
+      },
+      description: siteConfig.description,
+      founder: {
+        "@type": "Person",
+        name: siteConfig.founder.name,
+        url: siteConfig.socials.github,
+        sameAs: [
+          siteConfig.socials.twitter,
+          siteConfig.socials.instagram,
+          siteConfig.socials.linkedin,
+          siteConfig.socials.github,
+        ],
+      },
+      sameAs: [
+        siteConfig.socials.crunchbase,
+        siteConfig.socials.twitter,
+        siteConfig.socials.linkedin,
+        siteConfig.socials.github,
+        siteConfig.socials.instagram,
+      ],
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: siteConfig.address.street,
+        addressLocality: siteConfig.address.city,
+        addressRegion: siteConfig.address.state,
+        postalCode: siteConfig.address.pincode,
+        addressCountry: siteConfig.address.country,
+      },
+      contactPoint: {
+        "@type": "ContactPoint",
+        telephone: siteConfig.support.phone,
+        contactType: "customer service",
+        email: siteConfig.support.email,
+        areaServed: siteConfig.address.country,
+      },
+    },
+    {
+      "@context": "https://schema.org",
       "@type": "WebSite",
       name: siteConfig.name,
       url: siteConfig.url,
       description: siteConfig.description,
       publisher: {
-        "@type": "Organization",
-        name: siteConfig.name,
-        logo: {
-          "@type": "ImageObject",
-          url: `${siteConfig.url}/icon-512x512.png`
-        }
-      }
+        "@id": `${siteConfig.url}/#organization`,
+      },
     },
     {
       "@context": "https://schema.org",
@@ -61,8 +104,8 @@ export default function RootLayout({
           siteConfig.socials.twitter,
           siteConfig.socials.instagram,
           siteConfig.socials.linkedin,
-          siteConfig.socials.github
-        ]
+          siteConfig.socials.github,
+        ],
       },
       featureList: [
         "Hyperlocal Coaching Discovery",
@@ -70,20 +113,10 @@ export default function RootLayout({
         "Interactive Batch Timetable & Attendance",
         "Homework & Study Notes Distribution",
         "Institute Listing & Directory",
-        "Early Access Beta Registration"
+        "Early Access Beta Registration",
       ],
       provider: {
-        "@type": "Organization",
-        name: siteConfig.name,
-        url: siteConfig.url,
-        logo: `${siteConfig.url}/icon-512x512.png`,
-        contactPoint: {
-          "@type": "ContactPoint",
-          telephone: siteConfig.support.phone,
-          contactType: "customer service",
-          email: siteConfig.support.email,
-          areaServed: siteConfig.address.country,
-        },
+        "@id": `${siteConfig.url}/#organization`,
       },
     },
     {
@@ -113,14 +146,13 @@ export default function RootLayout({
         siteConfig.socials.twitter,
         siteConfig.socials.instagram,
         siteConfig.socials.linkedin,
-        siteConfig.socials.github
+        siteConfig.socials.github,
       ],
       jobTitle: "Founder & Creator",
       worksFor: {
-        "@type": "Organization",
-        name: siteConfig.name
-      }
-    }
+        "@id": `${siteConfig.url}/#organization`,
+      },
+    },
   ];
 
   return (

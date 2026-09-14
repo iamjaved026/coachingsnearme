@@ -104,6 +104,30 @@ export default function AboutPage() {
               </div>
             </section>
 
+            {/* Organization Verification & Identity */}
+            <section className="p-8 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
+              <div>
+                <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-white/10 text-xs font-semibold text-gray-300 uppercase tracking-wider mb-3">
+                  Official Entity & Profiles
+                </div>
+                <h3 className="text-xl font-display font-bold text-white mb-2">Verified Company Profile</h3>
+                <p className="text-gray-400 text-sm max-w-xl">
+                  {siteConfig.name} is indexed on global startup directories. View our official entity credentials and platform overview on Crunchbase.
+                </p>
+              </div>
+              <a
+                href={siteConfig.socials.crunchbase}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2.5 px-5 py-3 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-semibold transition-all group shrink-0"
+              >
+                <span>View on Crunchbase</span>
+                <svg className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
+                </svg>
+              </a>
+            </section>
+
           </div>
         </div>
       </main>

@@ -25,6 +25,7 @@ export const siteConfig = {
     instagram: "https://instagram.com/iamjaved026",
     linkedin: "https://linkedin.com/in/iamjaved026",
     github: "https://github.com/iamjaved026",
+    crunchbase: "https://www.crunchbase.com/organization/coachings-near-me",
   },
 
   founder: {
@@ -51,9 +52,14 @@ export const siteConfig = {
       { name: "Student Reviews", href: "/#reviews" },
       { name: "Early Access Program", href: "/early-access" },
     ],
-    support: [
+    company: [
       { name: "About Us", href: "/about" },
-      { name: "Contact Support", href: "/contact" },
+      { name: "Crunchbase Profile", href: "https://www.crunchbase.com/organization/coachings-near-me" },
+      { name: "Founder Profile", href: "https://github.com/iamjaved026" },
+      { name: "Contact Us", href: "/contact" },
+    ],
+    support: [
+      { name: "Help & Support", href: "/contact" },
       { name: "Join Waitlist", href: "/early-access" },
       { name: "FAQ", href: "/#faq" },
     ],
