@@ -24,26 +24,71 @@ export default function CityHubView({
     CATEGORY_TABS.find((t) => t.slug === activeCategorySlug)?.label ||
     (activeCategorySlug ? activeCategorySlug.toUpperCase() : "All Subjects");
 
-  const faqLd = {
+  const pageUrl = activeCategorySlug
+    ? `${siteConfig.url}/coachings-in-${detail.citySlug}/${activeCategorySlug}`
+    : `${siteConfig.url}/coachings-in-${detail.citySlug}`;
+
+  const structuredLd = {
     "@context": "https://schema.org",
-    "@type": "FAQPage",
-    mainEntity: [
+    "@graph": [
       {
-        "@type": "Question",
-        name: `How many verified coaching centers are mapped in ${detail.city}?`,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: `CoachingsNearMe currently lists ${detail.totalCount} institutes in ${detail.city} (${detail.verifiedCount} field-verified), with average monthly fees around ₹${detail.avgMonthlyFee}.`,
-        },
+        "@type": "FAQPage",
+        mainEntity: [
+          {
+            "@type": "Question",
+            name: `How many verified coaching centers are mapped in ${detail.city}?`,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `CoachingsNearMe currently lists ${detail.totalCount} institutes in ${detail.city} (${detail.verifiedCount} field-verified), with average monthly fees around ₹${detail.avgMonthlyFee}.`,
+            },
+          },
+          {
+            "@type": "Question",
+            name: `Can I suggest a local coaching in ${detail.city} that is missing?`,
+            acceptedAnswer: {
+              "@type": "Answer",
+              text: `Yes! Open our Interactive Map and click "Add Missing Coaching" with the 6-digit pincode so our verification team can inspect and add it.`,
+            },
+          },
+        ],
       },
       {
-        "@type": "Question",
-        name: `Can I suggest a local coaching in ${detail.city} that is missing?`,
-        acceptedAnswer: {
-          "@type": "Answer",
-          text: `Yes! Open our Interactive Map and click "Add Missing Coaching" with the 6-digit pincode so our verification team can inspect and add it.`,
-        },
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "Home", item: siteConfig.url },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: `Coachings in ${detail.city}`,
+            item: `${siteConfig.url}/coachings-in-${detail.citySlug}`,
+          },
+          ...(activeCategorySlug
+            ? [
+                {
+                  "@type": "ListItem",
+                  position: 3,
+                  name: categoryTitle,
+                  item: pageUrl,
+                },
+              ]
+            : []),
+        ],
       },
+      ...(detail.coachings.length > 0
+        ? [
+            {
+              "@type": "ItemList",
+              name: `${categoryTitle} Coaching Institutes in ${detail.city}`,
+              numberOfItems: detail.coachings.length,
+              itemListElement: detail.coachings.slice(0, 20).map((c, idx) => ({
+                "@type": "ListItem",
+                position: idx + 1,
+                name: c.name,
+                url: `${siteConfig.url}/coaching/${encodeURIComponent(c.slug || c.id)}`,
+              })),
+            },
+          ]
+        : []),
     ],
   };
 
@@ -51,7 +96,7 @@ export default function CityHubView({
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(faqLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredLd) }}
       />
       <Navbar />
       <main className="min-h-screen pt-24 pb-20 bg-slate-50">

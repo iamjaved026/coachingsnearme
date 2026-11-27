@@ -7,6 +7,8 @@ import { Metadata } from "next";
 export const metadata: Metadata = constructMetadata({
   title: "Tester Privacy Policy | Diagnostic Telemetry & Beta Testing",
   description: `Dedicated Privacy Policy for CoachingsNearMe Private Beta Testers. Learn how diagnostic telemetry, crash reports, device logs, and testing feedback are securely handled.`,
+  path: "/tester-privacy",
+  noIndex: true,
 });
 
 export default function TesterPrivacyPage() {

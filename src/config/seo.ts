@@ -9,6 +9,7 @@ interface SEOProps {
   noIndex?: boolean;
   keywords?: string[];
   canonical?: string;
+  path?: string;
 }
 
 export function constructMetadata({
@@ -30,9 +31,16 @@ export function constructMetadata({
     "CoachingsNearMe early March 2027",
   ],
   canonical,
+  path,
 }: SEOProps = {}): Metadata {
   const fullTitle =
     title.includes(siteConfig.name) ? title : `${title} | ${siteConfig.name}`;
+
+  const resolvedCanonical =
+    canonical ||
+    (path
+      ? `${siteConfig.url}${path === "/" ? "" : path.startsWith("/") ? path : `/${path}`}`
+      : undefined);
 
   return {
     title: fullTitle,
@@ -44,7 +52,7 @@ export function constructMetadata({
     openGraph: {
       title: fullTitle,
       description,
-      url: canonical || siteConfig.url,
+      url: resolvedCanonical || siteConfig.url,
       siteName: siteConfig.name,
       images: [
         {
@@ -70,9 +78,13 @@ export function constructMetadata({
       apple: "/apple-icon.png",
     },
     metadataBase: new URL(siteConfig.url),
-    alternates: {
-      canonical: canonical || "./",
-    },
+    ...(resolvedCanonical
+      ? {
+          alternates: {
+            canonical: resolvedCanonical,
+          },
+        }
+      : {}),
     robots: {
       index: !noIndex,
       follow: !noIndex,

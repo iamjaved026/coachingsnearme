@@ -7,6 +7,7 @@ import { Metadata } from "next";
 export const metadata: Metadata = constructMetadata({
   title: "Privacy Policy | Student & Institute Data Protection",
   description: `Comprehensive Privacy Policy of ${siteConfig.name}. Fully compliant with the Digital Personal Data Protection Act, 2023 (DPDP Act) and Information Technology Act, 2000. Learn how we safeguard student, parent, and coaching institute data.`,
+  path: "/privacy",
 });
 
 export default function PrivacyPage() {

@@ -7,6 +7,7 @@ import { Metadata } from "next";
 export const metadata: Metadata = constructMetadata({
   title: "Terms of Service | User & Coaching Institute Agreement",
   description: `Official Terms of Service for ${siteConfig.name}. Read the governing terms, student review policies, institute guidelines, intellectual property rights, and platform conduct regulations.`,
+  path: "/terms",
 });
 
 export default function TermsPage() {

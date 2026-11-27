@@ -81,8 +81,17 @@ export default async function CoachingDetailPage({
         name: coaching.name,
         description: coaching.description,
         url: canonicalUrl,
+        image: [
+          coaching.bannerUrl ||
+            coaching.imageUrl ||
+            coaching.logoUrl ||
+            `${siteConfig.url}/coaching/${finalSlug}/opengraph-image`,
+        ],
         telephone: coaching.phone || undefined,
         email: coaching.email || undefined,
+        priceRange: coaching.monthlyFee
+          ? `₹${coaching.monthlyFee}/month`
+          : undefined,
         address: {
           "@type": "PostalAddress",
           streetAddress: coaching.fullAddress || coaching.location,
@@ -100,11 +109,17 @@ export default async function CoachingDetailPage({
               },
             }
           : {}),
-        aggregateRating: {
-          "@type": "AggregateRating",
-          ratingValue: coaching.rating.toFixed(1),
-          reviewCount: Math.max(1, coaching.reviewCount),
-        },
+        ...(coaching.reviewCount > 0
+          ? {
+              aggregateRating: {
+                "@type": "AggregateRating",
+                ratingValue: coaching.rating.toFixed(1),
+                reviewCount: coaching.reviewCount,
+                bestRating: "5",
+                worstRating: "1",
+              },
+            }
+          : {}),
       },
       {
         "@type": "BreadcrumbList",

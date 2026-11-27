@@ -1,16 +1,15 @@
+import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import { siteConfig } from "@/config/site";
+import { constructMetadata } from "@/config/seo";
 import { Metadata } from "next";
 
-export const metadata: Metadata = {
-  title: "About Us | CoachingsNearMe",
+export const metadata: Metadata = constructMetadata({
+  title: "About Us",
   description: "Learn about the mission, vision, and the student-first philosophy behind CoachingsNearMe. Built by a student to solve real education discovery problems.",
-  openGraph: {
-    title: "About Us | CoachingsNearMe",
-    description: "Learn about the mission, vision, and the student-first philosophy behind CoachingsNearMe. Built by a student to solve real education discovery problems.",
-  }
-};
+  path: "/about",
+});
 
 export default function AboutPage() {
   return (
@@ -19,12 +18,12 @@ export default function AboutPage() {
       <main className="pt-24 lg:pt-32 pb-24 bg-surface-dark min-h-screen">
         <div className="w-full max-w-[900px] mx-auto px-4 sm:px-8 lg:px-12">
           
-          <a href="/" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors mb-8 group">
+          <Link href="/" className="inline-flex items-center gap-2 text-sm text-gray-400 hover:text-white transition-colors mb-8 group">
             <svg className="w-4 h-4 group-hover:-translate-x-1 transition-transform" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M10 19l-7-7m0 0l7-7m-7 7h18" />
             </svg>
             Back to Home
-          </a>
+          </Link>
 
           {/* Header */}
           <div className="text-center mb-16 lg:mb-24">
@@ -51,7 +50,7 @@ export default function AboutPage() {
                 There was no central place to discover local coachings. Students had to rely on scattered flyers, biased word-of-mouth, and endless WhatsApp groups that were impossible to keep track of. Important announcements got lost in the chat, schedules were miscommunicated, and there was zero transparency regarding the actual quality of teaching.
               </p>
               <p>
-                It became clear that local education needed a serious infrastructure upgrade. CoachingsNearMe was built to solve this problem from the ground up, prioritizing the student's experience above everything else.
+                It became clear that local education needed a serious infrastructure upgrade. CoachingsNearMe was built to solve this problem from the ground up, prioritizing the student&apos;s experience above everything else.
               </p>
             </section>
 
@@ -69,7 +68,7 @@ export default function AboutPage() {
                 </p>
               </div>
               <div className="p-8 rounded-2xl bg-white/5 border border-white/10">
-                <div className="w-12 h-12 rounded-xl bg-purple-500/20 text-purple-400 flex items-center justify-center mb-6">
+                <div className="w-12 h-12 rounded-xl bg-cyan-500/15 text-cyan-400 flex items-center justify-center mb-6">
                   <svg className="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
@@ -91,7 +90,7 @@ export default function AboutPage() {
               </div>
               <h2 className="text-2xl md:text-3xl font-display font-bold text-white mb-6 relative z-10">Student-First Philosophy</h2>
               <p className="mb-6 relative z-10">
-                "We don't build features for the sake of marketing. We build tools that directly impact a student's daily life. If a feature doesn't make finding a coaching center easier, or managing daily homework simpler, it doesn't belong on CoachingsNearMe."
+                &ldquo;We don&apos;t build features for the sake of marketing. We build tools that directly impact a student&apos;s daily life. If a feature doesn&apos;t make finding a coaching center easier, or managing daily homework simpler, it doesn&apos;t belong on CoachingsNearMe.&rdquo;
               </p>
               <div className="flex items-center gap-4 relative z-10">
                 <div className="w-12 h-12 rounded-full bg-primary-500 flex items-center justify-center text-white font-bold text-xl">

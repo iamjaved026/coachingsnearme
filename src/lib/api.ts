@@ -129,10 +129,13 @@ export function getApiBaseUrl(): string {
   ).replace(/\/+$/, "");
 }
 
-async function safeFetchJson<T>(url: string, init?: RequestInit & { revalidate?: number }): Promise<T | null> {
+async function safeFetchJson<T>(
+  url: string,
+  init?: RequestInit & { revalidate?: number; timeoutMs?: number }
+): Promise<T | null> {
   try {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 5000);
+    const timer = setTimeout(() => controller.abort(), init?.timeoutMs || 6000);
     const res = await fetch(url, {
       ...init,
       signal: controller.signal,
@@ -171,8 +174,10 @@ export async function fetchDirectoryCities(): Promise<
   Array<{ slug: string; city: string; state: string; totalCoachings: number; pincodes: string[] }>
 > {
   return (
-    (await safeFetchJson(`${getApiBaseUrl()}/v1/coachings/directory/cities`, { revalidate: 120 })) ||
-    []
+    (await safeFetchJson(`${getApiBaseUrl()}/v1/coachings/directory/cities`, {
+      revalidate: 300,
+      timeoutMs: 15000,
+    })) || []
   );
 }
 
@@ -191,7 +196,10 @@ export async function fetchSitemapSlugs(): Promise<
   Array<{ id: string; slug: string; updatedAt: string }>
 > {
   return (
-    (await safeFetchJson(`${getApiBaseUrl()}/v1/coachings/sitemap`, { revalidate: 300 })) || []
+    (await safeFetchJson(`${getApiBaseUrl()}/v1/coachings/sitemap`, {
+      revalidate: 300,
+      timeoutMs: 15000,
+    })) || []
   );
 }
 

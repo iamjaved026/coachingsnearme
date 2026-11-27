@@ -7,6 +7,8 @@ import { Metadata } from "next";
 export const metadata: Metadata = constructMetadata({
   title: "Tester Non-Disclosure Agreement (NDA) | Private Beta Program",
   description: `Official Non-Disclosure Agreement for CoachingsNearMe Private Beta Testers. Understand the confidentiality of unreleased software, APK binaries, UI features, and internal APIs.`,
+  path: "/tester-nda",
+  noIndex: true,
 });
 
 export default function TesterNdaPage() {

@@ -5,6 +5,7 @@ import { Metadata } from "next";
 export const metadata: Metadata = constructMetadata({
   title: "Contact Support",
   description: `Need help? Contact the ${siteConfig.name} team. We are currently rolling out early access in ${siteConfig.launchCity} and are here to support your educational journey.`,
+  path: "/contact",
 });
 
 export default function ContactPage() {

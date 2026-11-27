@@ -7,6 +7,8 @@ import { Metadata } from "next";
 export const metadata: Metadata = constructMetadata({
   title: "Closed Tester Terms & Conditions | Beta Program Agreement",
   description: `Official terms governing participation in the CoachingsNearMe Private Testing & Internal Closed Beta Program. Understand tester responsibilities, pre-release software disclaimers, and feedback licensing.`,
+  path: "/tester-terms",
+  noIndex: true,
 });
 
 export default function TesterTermsPage() {

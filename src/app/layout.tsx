@@ -17,7 +17,16 @@ const outfit = Outfit({
 import { constructMetadata } from "@/config/seo";
 import { siteConfig } from "@/config/site";
 
-export const metadata: Metadata = constructMetadata();
+export const metadata: Metadata = {
+  ...constructMetadata(),
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+    ? {
+        verification: {
+          google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+        },
+      }
+    : {}),
+};
 
 export default function RootLayout({
   children,
@@ -82,6 +91,14 @@ export default function RootLayout({
       publisher: {
         "@id": `${siteConfig.url}/#organization`,
       },
+      potentialAction: {
+        "@type": "SearchAction",
+        target: {
+          "@type": "EntryPoint",
+          urlTemplate: `${siteConfig.url}/map?q={search_term_string}`,
+        },
+        "query-input": "required name=search_term_string",
+      },
     },
     {
       "@context": "https://schema.org",
@@ -118,24 +135,6 @@ export default function RootLayout({
       provider: {
         "@id": `${siteConfig.url}/#organization`,
       },
-    },
-    {
-      "@context": "https://schema.org",
-      "@type": "BreadcrumbList",
-      itemListElement: [
-        {
-          "@type": "ListItem",
-          position: 1,
-          name: "Home",
-          item: siteConfig.url,
-        },
-        {
-          "@type": "ListItem",
-          position: 2,
-          name: "Early Access",
-          item: `${siteConfig.url}/early-access`,
-        },
-      ],
     },
     {
       "@context": "https://schema.org",

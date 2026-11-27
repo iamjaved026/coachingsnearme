@@ -5,6 +5,7 @@ export const metadata: Metadata = constructMetadata({
   title: "Request Early Access — Priority Onboarding Pass",
   description:
     "Join the exclusive early access list for CoachingsNearMe. Discover nearby coaching institutes, compare authentic student reviews, manage batches, and organize homework & notes in one platform.",
+  path: "/early-access",
   keywords: [
     "coachings near me early access",
     "coaching waitlist Teghra",

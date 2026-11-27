@@ -8,17 +8,14 @@ export default function robots(): MetadataRoute.Robots {
         userAgent: "*",
         allow: [
           "/",
-          "/map",
-          "/coaching/",
-          "/coachings-in-",
-          "/early-access",
-          "/about",
-          "/contact",
+          "/_next/static/",
+          "/_next/image",
           "/.well-known/assetlinks.json",
         ],
-        disallow: ["/api/", "/_next/"],
+        disallow: ["/api/"],
       },
     ],
     sitemap: `${siteConfig.url}/sitemap.xml`,
+    host: siteConfig.url,
   };
 }

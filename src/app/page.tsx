@@ -1,4 +1,10 @@
+import { Metadata } from "next";
+import { constructMetadata } from "@/config/seo";
 import Navbar from "@/components/Navbar";
+
+export const metadata: Metadata = constructMetadata({
+  path: "/",
+});
 import Hero from "@/components/Hero";
 import Features from "@/components/Features";
 import Discovery from "@/components/Discovery";
