@@ -25,8 +25,8 @@ const faqs = [
     answer: "It was built by a student who personally experienced the frustration of trying to find good local coaching. The scattered information, fake reviews, and chaotic WhatsApp groups made the process overwhelming. CoachingsNearMe was built to solve this exact problem."
   },
   {
-    question: "Is it available in my city?",
-    answer: "We are currently launching and optimizing our platform for Teghra, Bihar, with rapid plans to expand to other educational hubs across India. You can join our waitlist to be notified when we launch in your area!"
+    question: "When does CoachingsNearMe launch publicly & is it in my city?",
+    answer: "Our public mobile and directory platform launches around Early March 2027, starting with verified listings across Teghra, Begusarai, Patna, and expanding Pan-India. You can already explore our live map or suggest a missing coaching today!"
   }
 ];
 

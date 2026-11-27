@@ -1,0 +1,29 @@
+import { NextRequest, NextResponse } from "next/server";
+import { getApiBaseUrl } from "@/lib/api";
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+    const clientIp =
+      req.headers.get("cf-connecting-ip") ||
+      req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+      "127.0.0.1";
+
+    const upstream = await fetch(`${getApiBaseUrl()}/v1/coachings/suggest`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-forwarded-for": clientIp,
+      },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    const json = await upstream.json().catch(() => ({}));
+    return NextResponse.json(json, { status: upstream.status });
+  } catch {
+    return NextResponse.json(
+      { success: false, error: { message: "Could not submit coaching suggestion. Please retry." } },
+      { status: 503 }
+    );
+  }
+}

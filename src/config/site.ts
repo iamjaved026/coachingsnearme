@@ -1,14 +1,26 @@
 export const siteConfig = {
   name: "CoachingsNearMe",
   url: "https://coachingsnearme.in",
-  tagline: "The Future Infrastructure for Coaching Students",
+  apiUrl: process.env.API_BASE_URL || process.env.NEXT_PUBLIC_API_URL || "https://api.coachingsnearme.in",
+  tagline: "Discover Verified Coachings, Pincode Map & Student Batch Workspace",
   description:
-    "Find nearby coaching institutes, compare student reviews, explore batch timings, connect with teachers, and manage homework, notes, announcements, and recordings—all in one student-first platform.",
+    "Search local coaching institutes by pincode on our live interactive map, compare transparent fees & honest student reviews, and organize notes & homework in one app. Public rollout starts Early March 2027.",
   launchCity: "Teghra, Bihar",
+  launchWindow: "Early March 2027",
+  launchDateIso: "2027-03-05T04:30:00.000Z",
+
+  directoryCities: [
+    { slug: "teghra", name: "Teghra", state: "Bihar", pincode: "851133" },
+    { slug: "begusarai", name: "Begusarai", state: "Bihar", pincode: "851101" },
+    { slug: "patna", name: "Patna", state: "Bihar", pincode: "800001" },
+    { slug: "delhi", name: "Delhi", state: "Delhi", pincode: "110092" },
+    { slug: "kota", name: "Kota", state: "Rajasthan", pincode: "324005" },
+    { slug: "gaya", name: "Gaya", state: "Bihar", pincode: "823001" },
+  ],
 
   support: {
     email: "support@coachingsnearme.in",
-    phone: "+91 6207069013", // Update with real number later
+    phone: "+91 6207069013",
     hours: "Mon-Sat, 9 AM - 6 PM",
   },
 
@@ -35,33 +47,34 @@ export const siteConfig = {
   },
 
   navigation: [
+    { name: "Explore Map", href: "/map" },
+    { name: "Teghra Hub", href: "/coachings-in-teghra" },
     { name: "Features", href: "/#features" },
-    { name: "Discover", href: "/#discover" },
-    { name: "Batch Workspace", href: "/#batches" },
+    { name: "March 2027 Launch", href: "/#roadmap" },
     { name: "Reviews", href: "/#reviews" },
-    { name: "About", href: "/about" },
     { name: "Early Access", href: "/early-access" },
-    { name: "FAQ", href: "/#faq" },
   ],
 
   footerLinks: {
     platform: [
-      { name: "Features", href: "/#features" },
-      { name: "Discover Coachings", href: "/#discover" },
-      { name: "Batch Workspace", href: "/#batches" },
-      { name: "Student Reviews", href: "/#reviews" },
-      { name: "Early Access Program", href: "/early-access" },
+      { name: "Interactive Coaching Map", href: "/map" },
+      { name: "Add Missing Coaching", href: "/map?action=suggest" },
+      { name: "Request Early Access", href: "/early-access" },
+      { name: "Features & Batch OS", href: "/#features" },
+      { name: "March 2027 Roadmap", href: "/#roadmap" },
+    ],
+    topCities: [
+      { name: "Coachings in Teghra", href: "/coachings-in-teghra" },
+      { name: "Coachings in Begusarai", href: "/coachings-in-begusarai" },
+      { name: "Coachings in Patna", href: "/coachings-in-patna" },
+      { name: "Coachings in Delhi", href: "/coachings-in-delhi" },
+      { name: "Coachings in Kota", href: "/coachings-in-kota" },
     ],
     company: [
       { name: "About Us", href: "/about" },
+      { name: "Contact Us", href: "/contact" },
       { name: "Crunchbase Profile", href: "https://www.crunchbase.com/organization/coachings-near-me" },
       { name: "Founder Profile", href: "https://github.com/iamjaved026" },
-      { name: "Contact Us", href: "/contact" },
-    ],
-    support: [
-      { name: "Help & Support", href: "/contact" },
-      { name: "Join Waitlist", href: "/early-access" },
-      { name: "FAQ", href: "/#faq" },
     ],
     legal: [
       { name: "Privacy Policy", href: "/privacy" },
@@ -73,9 +86,9 @@ export const siteConfig = {
   },
 
   cta: {
-    primary: "Request Early Access",
-    secondary: "Contact Us",
-  }
+    primary: "Get Early Access",
+    secondary: "Explore Live Map",
+  },
 };
 
 export type SiteConfig = typeof siteConfig;

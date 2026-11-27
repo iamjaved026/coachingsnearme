@@ -1,240 +1,247 @@
 "use client";
 
-import { useState } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import AnimatedSection from "./AnimatedSection";
 import { siteConfig } from "@/config/site";
-
-type Role = "student" | "coaching" | "teacher" | "parent";
+import type { EarlyAccessTicketResponse, WaitlistStatsResponse } from "@/lib/api";
 
 export default function Waitlist() {
-  const [role, setRole] = useState<Role>("student");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [pincode, setPincode] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [error, setError] = useState("");
+  const [role, setRole] = useState<"student" | "parent" | "teacher" | "coaching">("student");
+  const [websiteUrl, setWebsiteUrl] = useState(""); // Honeypot
+  const openedAtRef = useRef<number>(0);
+  const [status, setStatus] = useState<"idle" | "loading" | "error">("idle");
+  const [errorMsg, setErrorMsg] = useState("");
+  const [ticket, setTicket] = useState<EarlyAccessTicketResponse | null>(null);
+  const [stats, setStats] = useState<WaitlistStatsResponse | null>(null);
+  const [copiedRef, setCopiedRef] = useState(false);
+
+  useEffect(() => {
+    openedAtRef.current = Date.now();
+    fetch("/api/waitlist/stats")
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.data) setStats(res.data);
+      })
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setError("");
+    setStatus("loading");
+    setErrorMsg("");
 
-    if (!name.trim() || !email.trim() || !phone.trim() || !pincode.trim()) {
-      setError("Please fill out all required fields.");
-      return;
-    }
-
-    const cleanPincode = pincode.trim();
-    const cleanPhone = phone.replace(/\D/g, "").slice(-10);
-    const isImmediateZone = cleanPincode.startsWith("851") || cleanPincode === "851133";
-    const priorityGroup = isImmediateZone
-      ? "Wave 1 - Immediate Launch Area (Teghra / Begusarai)"
-      : "Wave 2 - Priority State Rollout";
-
-    setIsSubmitting(true);
     try {
-      const response = await fetch("https://formspree.io/f/mjgzywdj", {
+      const res = await fetch("/api/early-access", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Accept: "application/json",
-        },
+        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          priorityGroup,
-          role,
-          name: name.trim(),
+          fullName: name.trim(),
           email: email.trim(),
-          phone: cleanPhone,
-          pincode: cleanPincode,
-          source: "Homepage Quick Intake",
-          submittedAt: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
+          phone: phone.trim() || null,
+          pincode: pincode.trim() || null,
+          role,
+          source: "homepage_waitlist",
+          websiteUrl,
+          formOpenedAtMs: openedAtRef.current,
         }),
       });
 
-      if (response.ok) {
-        setSubmitted(true);
-      } else {
-        const data = await response.json().catch(() => ({}));
-        setError(data.error || "Submission failed. Please try again.");
+      const json = await res.json();
+      if (!res.ok || !json?.success) {
+        setStatus("error");
+        setErrorMsg(
+          json?.error?.message || "Please check your details and try again."
+        );
+        return;
       }
-    } catch (err) {
-      console.error("Submission error", err);
-      setError("Network error occurred. Please try again.");
-    } finally {
-      setIsSubmitting(false);
+
+      setTicket(json.data as EarlyAccessTicketResponse);
+      setStatus("idle");
+    } catch {
+      setStatus("error");
+      setErrorMsg("Network error. Please retry in a few seconds.");
     }
   };
 
+  const copyReferral = async () => {
+    if (!ticket?.referralUrl) return;
+    await navigator.clipboard.writeText(ticket.referralUrl);
+    setCopiedRef(true);
+    setTimeout(() => setCopiedRef(false), 2500);
+  };
+
   return (
-    <section id="early-access" className="relative py-20 lg:py-28 bg-surface-dark overflow-hidden">
-      <div className="absolute inset-0 mesh-gradient-dark" />
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[500px] h-[500px] bg-primary-500/10 rounded-full blur-[120px]" />
-      <div className="absolute bottom-0 right-0 w-72 h-72 bg-purple-500/10 rounded-full blur-[100px]" />
-
-      <div className="relative section-container text-center max-w-4xl mx-auto">
-        <AnimatedSection>
-          <span className="inline-block px-3.5 py-1.5 rounded-full bg-white/8 text-primary-300 text-xs font-semibold tracking-wide uppercase mb-5 border border-white/8">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 inline-block mr-1.5 animate-pulse" />
-            Limited Early Access Program
-          </span>
-          <h2 className="font-display font-bold text-2xl sm:text-3xl lg:text-4xl text-white tracking-tight mb-4 leading-[1.15]">
-            Secure Your Spot on the{" "}
-            <span className="bg-gradient-to-r from-primary-400 to-cyan-400 bg-clip-text text-transparent">
-              Platform
-            </span>
-          </h2>
-          <p className="text-base text-gray-400 max-w-lg mx-auto mb-8 leading-relaxed">
-            Rolling out city by city starting with {siteConfig.launchCity}. Request your early access and help us prioritize your locality.
-          </p>
-        </AnimatedSection>
-
-        <AnimatedSection delay={0.2}>
-          {/* Quick Role Switcher */}
-          <div className="flex flex-wrap justify-center gap-2 mb-8">
-            {([
-              { key: "student" as Role, label: "👨‍🎓 Student" },
-              { key: "coaching" as Role, label: "🏫 Coaching Institute" },
-              { key: "teacher" as Role, label: "👨‍🏫 Teacher" },
-              { key: "parent" as Role, label: "👨‍👩‍👦 Parent" },
-            ]).map((r) => (
-              <button
-                key={r.key}
-                type="button"
-                onClick={() => setRole(r.key)}
-                className={`px-4 py-2.5 rounded-xl text-[13px] font-medium transition-all duration-300 ${
-                  role === r.key
-                    ? "bg-primary-500 text-white shadow-md shadow-primary-500/20 scale-[1.02]"
-                    : "bg-white/5 text-gray-400 border border-white/8 hover:bg-white/10"
-                }`}
-              >
-                {r.label}
-              </button>
-            ))}
+    <section id="early-access" className="relative py-20 lg:py-28 bg-slate-950 text-white overflow-hidden">
+      <div className="absolute inset-0 mesh-gradient-dark pointer-events-none" />
+      <div className="section-container relative z-10">
+        <AnimatedSection className="max-w-3xl mx-auto">
+          <div className="text-center mb-10">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/8 border border-white/15 text-primary-300 text-xs font-semibold tracking-wide uppercase mb-4">
+              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+              Waitlist Open &bull; Launch: {siteConfig.launchWindow}
+            </div>
+            <h2 className="font-display font-bold text-3xl sm:text-4xl lg:text-5xl tracking-tight mb-4">
+              Claim Your <span className="text-primary-400">Priority Pass</span>
+            </h2>
+            <p className="text-slate-300 text-sm sm:text-base max-w-xl mx-auto leading-relaxed">
+              Get instant confirmation via email with your Ticket ID, wave assignment, and referral
+              link to move up ahead of the Early March 2027 public release.
+            </p>
+            {stats && stats.totalSignups > 0 && (
+              <div className="mt-4 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-400/25 text-emerald-300 text-xs font-medium">
+                <span>🎟️ {stats.totalSignups} Early Access Passes Reserved</span>
+                {stats.topDemandCities?.[0] && (
+                  <span>&bull; Top Demand: {stats.topDemandCities[0].city}</span>
+                )}
+              </div>
+            )}
           </div>
 
-          {!submitted ? (
-            <div className="max-w-xl mx-auto bg-white/5 border border-white/10 rounded-3xl p-6 sm:p-8 backdrop-blur-md shadow-2xl">
-              <form onSubmit={handleSubmit} className="flex flex-col gap-3.5 text-left" autoComplete="on">
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="wl-name" className="block text-xs font-medium text-gray-300 mb-1">Your Name</label>
-                    <input
-                      id="wl-name"
-                      name="name"
-                      autoComplete="name"
-                      type="text"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="e.g. Aryan Kumar"
-                      required
-                      className="w-full px-3.5 py-3 rounded-xl bg-white/6 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-primary-400 text-[13px] transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="wl-phone" className="block text-xs font-medium text-gray-300 mb-1">Mobile / WhatsApp</label>
-                    <input
-                      id="wl-phone"
-                      name="tel"
-                      autoComplete="tel"
-                      inputMode="tel"
-                      type="tel"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value.replace(/\D/g, ""))}
-                      placeholder="10-digit number"
-                      maxLength={10}
-                      required
-                      className="w-full px-3.5 py-3 rounded-xl bg-white/6 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-primary-400 text-[13px] transition-all"
-                    />
-                  </div>
+          {!ticket ? (
+            <div className="rounded-3xl bg-white/[0.05] border border-white/12 p-6 sm:p-8 backdrop-blur-xl shadow-2xl">
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Honeypot */}
+                <input
+                  type="text"
+                  name="websiteUrl"
+                  value={websiteUrl}
+                  onChange={(e) => setWebsiteUrl(e.target.value)}
+                  tabIndex={-1}
+                  autoComplete="off"
+                  className="hidden"
+                  aria-hidden="true"
+                />
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  {(
+                    [
+                      { id: "student", label: "Student" },
+                      { id: "parent", label: "Parent" },
+                      { id: "teacher", label: "Teacher" },
+                      { id: "coaching", label: "Institute" },
+                    ] as const
+                  ).map((item) => (
+                    <button
+                      type="button"
+                      key={item.id}
+                      onClick={() => setRole(item.id)}
+                      className={`py-2.5 px-3 rounded-xl text-xs font-semibold border transition-all ${
+                        role === item.id
+                          ? "bg-primary-600 border-primary-400 text-white shadow-sm"
+                          : "bg-white/5 border-white/10 text-slate-300 hover:bg-white/10"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
                 </div>
 
-                <div className="grid sm:grid-cols-2 gap-3">
-                  <div>
-                    <label htmlFor="wl-email" className="block text-xs font-medium text-gray-300 mb-1">Email Address</label>
-                    <input
-                      id="wl-email"
-                      name="email"
-                      autoComplete="email"
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@example.com"
-                      required
-                      className="w-full px-3.5 py-3 rounded-xl bg-white/6 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-primary-400 text-[13px] transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="wl-pincode" className="block text-xs font-medium text-gray-300 mb-1">Pincode</label>
-                    <input
-                      id="wl-pincode"
-                      name="postal-code"
-                      autoComplete="postal-code"
-                      inputMode="numeric"
-                      pattern="[0-9]{6}"
-                      type="text"
-                      value={pincode}
-                      onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
-                      placeholder="e.g. 851133"
-                      required
-                      maxLength={6}
-                      className="w-full px-3.5 py-3 rounded-xl bg-white/6 border border-white/10 text-white placeholder-gray-500 focus:outline-none focus:border-primary-400 text-[13px] transition-all"
-                    />
-                  </div>
+                <div className="grid sm:grid-cols-2 gap-3.5">
+                  <input
+                    type="text"
+                    required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    placeholder="Full Name *"
+                    className="w-full px-4 py-3.5 rounded-xl bg-white/8 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-primary-400"
+                  />
+                  <input
+                    type="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    placeholder="Email Address (for Ticket) *"
+                    className="w-full px-4 py-3.5 rounded-xl bg-white/8 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-primary-400"
+                  />
+                  <input
+                    type="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="10-digit WhatsApp / Mobile (Optional)"
+                    className="w-full px-4 py-3.5 rounded-xl bg-white/8 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-primary-400"
+                  />
+                  <input
+                    type="text"
+                    maxLength={6}
+                    value={pincode}
+                    onChange={(e) => setPincode(e.target.value.replace(/\D/g, ""))}
+                    placeholder="6-digit Pincode (e.g. 851133)"
+                    className="w-full px-4 py-3.5 rounded-xl bg-white/8 border border-white/15 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-primary-400"
+                  />
                 </div>
 
-                {error && (
-                  <p className="text-xs text-rose-400 mt-1">{error}</p>
+                {status === "error" && (
+                  <div className="rounded-xl bg-rose-500/15 border border-rose-400/30 px-4 py-2.5 text-xs text-rose-200">
+                    {errorMsg}
+                  </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={isSubmitting}
-                  className="w-full mt-2 px-6 py-3.5 bg-gradient-to-r from-primary-500 to-primary-600 hover:from-primary-600 hover:to-primary-700 text-white font-semibold rounded-xl shadow-md shadow-primary-500/20 transition-all duration-300 text-[14px] disabled:opacity-70 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                >
-                  {isSubmitting ? "Submitting Request..." : "Request Early Access"}
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
-                    <polyline points="9 18 15 12 9 6" />
-                  </svg>
-                </button>
-
-                <div className="flex items-center justify-between pt-3 border-t border-white/8 text-[12px] text-gray-400">
-                  <span>Want to submit target exams, subjects &amp; address?</span>
-                  <a
-                    href="/early-access"
-                    className="text-primary-300 hover:text-white font-semibold underline flex items-center gap-1 transition-colors"
+                <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
+                  <button
+                    type="submit"
+                    disabled={status === "loading"}
+                    className="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-primary-600 hover:bg-primary-500 disabled:opacity-60 text-white font-semibold text-sm transition-all shadow-lg cursor-pointer"
                   >
-                    Open Full Form &rarr;
-                  </a>
+                    {status === "loading" ? "Issuing Pass..." : "Get Instant Waitlist Ticket →"}
+                  </button>
+                  <Link
+                    href="/early-access"
+                    className="text-xs font-medium text-primary-300 hover:text-primary-200 underline"
+                  >
+                    Need full institute / exam form? Open Full Intake &rarr;
+                  </Link>
                 </div>
               </form>
             </div>
           ) : (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="max-w-md mx-auto bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-6 sm:p-8 text-center"
-            >
-              <div className="w-12 h-12 mx-auto bg-emerald-500/20 rounded-xl flex items-center justify-center mb-3 text-2xl">
-                🎉
+            <div className="rounded-3xl bg-white/10 border border-emerald-400/35 p-6 sm:p-8 backdrop-blur-xl text-center">
+              <div className="inline-block px-3.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider mb-3">
+                {ticket.alreadyRegistered ? "Existing Waitlist Pass Retrieved" : "Waitlist Pass Confirmed"}
               </div>
-              <h3 className="font-display font-bold text-lg sm:text-xl text-white mb-2">Your request has been accepted!</h3>
-              <p className="text-[13px] text-gray-300 mb-4 leading-relaxed">
-                We are actively rolling out access in waves across Teghra and nearby areas. Our team will reach out to you directly via WhatsApp or Email soon!
+              <div className="font-mono text-2xl sm:text-3xl font-extrabold text-white tracking-wider mb-1">
+                #{ticket.ticketCode}
+              </div>
+              <p className="text-sm text-slate-300 mb-5">
+                {ticket.waveLabel} &bull; Queue Rank <strong>#{ticket.queuePosition}</strong> &bull;{" "}
+                {ticket.emailDispatched
+                  ? "Confirmation email sent via Resend!"
+                  : "Pass recorded cleanly!"}
               </p>
-              <div className="p-3.5 rounded-xl bg-black/40 border border-white/8 text-xs text-gray-400 mb-4 space-y-1 text-left">
-                <p className="text-gray-300 font-medium">Need immediate assistance or have questions?</p>
-                <p>Email: <a href={`mailto:${siteConfig.support.email}`} className="text-primary-400 underline">{siteConfig.support.email}</a></p>
-                <p>Phone: <a href={`tel:${siteConfig.support.phone}`} className="text-primary-400 underline">{siteConfig.support.phone}</a></p>
+
+              <div className="bg-slate-950/60 border border-white/10 rounded-2xl p-4 mb-5">
+                <p className="text-xs text-slate-300 mb-2">
+                  Invite classmates or teachers (+10 priority boost per referral):
+                </p>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    readOnly
+                    value={ticket.referralUrl}
+                    className="flex-1 px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-primary-300"
+                  />
+                  <button
+                    type="button"
+                    onClick={copyReferral}
+                    className="px-4 py-2 rounded-lg bg-primary-600 hover:bg-primary-500 text-white text-xs font-semibold"
+                  >
+                    {copiedRef ? "Copied!" : "Copy Invite Link"}
+                  </button>
+                </div>
               </div>
-              <a
-                href="/early-access"
-                className="inline-block px-4 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-white text-xs font-semibold transition-colors"
-              >
-                View Full Early Access Program
-              </a>
-            </motion.div>
+
+              <div className="flex flex-wrap justify-center gap-3">
+                <Link
+                  href={ticket.pincode ? `/map?pincode=${ticket.pincode}` : "/map"}
+                  className="px-5 py-2.5 rounded-xl bg-white text-slate-900 font-semibold text-xs hover:bg-slate-100"
+                >
+                  Explore Map Near You &rarr;
+                </Link>
+              </div>
+            </div>
           )}
         </AnimatedSection>
       </div>

@@ -1,61 +1,57 @@
 import { Metadata } from "next";
 import { siteConfig } from "./site";
 
-const defaultUrl = process.env.NEXT_PUBLIC_APP_URL || siteConfig.url;
-
-interface SeoProps {
+interface SEOProps {
   title?: string;
   description?: string;
-  keywords?: string[];
   image?: string;
+  icons?: string;
   noIndex?: boolean;
+  keywords?: string[];
+  canonical?: string;
 }
 
 export function constructMetadata({
-  title,
+  title = `${siteConfig.name} — Verified Local Coachings, Pincode Map & Batch Workspace`,
   description = siteConfig.description,
-  keywords = [
-    "coaching near me",
-    "best coaching in Teghra",
-    "Bihar coaching platform",
-    "coaching discovery app",
-    "tuition discovery",
-    "JEE coaching near me",
-    "NEET coaching near me",
-    "coaching management app",
-    "student batch management",
-    "coaching search platform",
-    "local coaching discovery",
-    "Javed Hussain",
-    "Mohammed Javed Hussain",
-    "iamjaved026",
-    "@iamjaved026",
-    "javedhussain",
-    "coachings near me app",
-
-  ],
-  image = "/assets/og-image.png",
+  image = "/og-image.png",
+  icons = "/icon.png",
   noIndex = false,
-}: SeoProps = {}): Metadata {
+  keywords = [
+    "coachings near me",
+    "best coaching centers near me",
+    "local coaching directory India",
+    "coaching centers in Teghra",
+    "coaching institutes in Begusarai",
+    "coaching institutes in Patna",
+    "search coaching by pincode map",
+    "verified coaching reviews",
+    "JEE NEET coaching near me",
+    "CoachingsNearMe early March 2027",
+  ],
+  canonical,
+}: SEOProps = {}): Metadata {
+  const fullTitle =
+    title.includes(siteConfig.name) ? title : `${title} | ${siteConfig.name}`;
+
   return {
-    title: title ? `${title} | ${siteConfig.name}` : `CoachingsNearMe | Find, Compare & Manage Coaching Institutes Near You`,
+    title: fullTitle,
     description,
-    keywords,
-    authors: [{ name: siteConfig.founder.name, url: `https://github/${siteConfig.founder.username}` }],
-    creator: siteConfig.founder.name,
+    keywords: keywords.join(", "),
+    authors: [{ name: siteConfig.founder.displayName, url: siteConfig.socials.twitter }],
+    creator: siteConfig.founder.displayName,
     publisher: siteConfig.name,
-    metadataBase: new URL(defaultUrl),
     openGraph: {
-      title: title ? `${title} | ${siteConfig.name}` : `CoachingsNearMe | Find, Compare & Manage Coaching Institutes Near You`,
+      title: fullTitle,
       description,
-      url: defaultUrl,
+      url: canonical || siteConfig.url,
       siteName: siteConfig.name,
       images: [
         {
           url: image,
           width: 1200,
           height: 630,
-          alt: `${siteConfig.name} - Platform Preview`,
+          alt: `${siteConfig.name} — Verified Local Coaching Discovery & Map`,
         },
       ],
       locale: "en_IN",
@@ -63,21 +59,30 @@ export function constructMetadata({
     },
     twitter: {
       card: "summary_large_image",
-      title: title ? `${title} | ${siteConfig.name}` : `CoachingsNearMe | Find, Compare & Manage Coaching Institutes Near You`,
+      title: fullTitle,
       description,
       images: [image],
       creator: "@iamjaved026",
     },
     icons: {
-      icon: "/icon",
-      shortcut: "/favicon.ico",
+      icon: icons,
+      shortcut: icons,
       apple: "/apple-icon.png",
     },
-    ...(noIndex && {
-      robots: {
-        index: false,
-        follow: false,
+    metadataBase: new URL(siteConfig.url),
+    alternates: {
+      canonical: canonical || "./",
+    },
+    robots: {
+      index: !noIndex,
+      follow: !noIndex,
+      googleBot: {
+        index: !noIndex,
+        follow: !noIndex,
+        "max-video-preview": -1,
+        "max-image-preview": "large",
+        "max-snippet": -1,
       },
-    }),
+    },
   };
 }

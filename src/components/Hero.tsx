@@ -1,133 +1,146 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { useState } from "react";
+import { useRouter } from "next/navigation";
+import Link from "next/link";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { siteConfig } from "@/config/site";
 
 export default function Hero() {
+  const router = useRouter();
+  const [searchInput, setSearchInput] = useState("");
+
+  const handleHeroSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = searchInput.trim();
+    if (!q) {
+      router.push("/map");
+      return;
+    }
+    if (/^\d{6}$/.test(q)) {
+      router.push(`/map?pincode=${encodeURIComponent(q)}`);
+      return;
+    }
+    router.push(`/map?q=${encodeURIComponent(q)}`);
+  };
+
   return (
-    <section
-      id="hero"
-      className="relative min-h-[100svh] flex items-center overflow-hidden pt-28 pb-12 lg:pt-32 lg:pb-20"
-    >
-      {/* Background Effects */}
-      <div className="absolute inset-0 mesh-gradient" />
-      <div className="absolute top-10 -left-40 w-[500px] h-[500px] bg-primary-400/12 rounded-full blur-[100px] animate-blob" />
-      <div className="absolute bottom-10 -right-40 w-[420px] h-[420px] bg-violet-400/8 rounded-full blur-[100px] animate-blob animation-delay-2000" />
-      <div className="absolute top-1/3 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[700px] h-[700px] bg-primary-300/6 rounded-full blur-[120px] animate-pulse-glow" />
-      <div className="absolute inset-0 opacity-[0.015]" style={{ backgroundImage: 'url("data:image/svg+xml,%3Csvg viewBox=\'0 0 256 256\' xmlns=\'http://www.w3.org/2000/svg\'%3E%3Cfilter id=\'n\'%3E%3CfeTurbulence type=\'fractalNoise\' baseFrequency=\'0.9\' numOctaves=\'4\' stitchTiles=\'stitch\'/%3E%3C/filter%3E%3Crect width=\'256\' height=\'256\' filter=\'url(%23n)\' opacity=\'1\'/%3E%3C/svg%3E")', backgroundRepeat: 'repeat' }} />
+    <section className="relative min-h-[94vh] flex items-center pt-24 pb-16 overflow-hidden">
+      {/* Subtle architectural background */}
+      <div className="absolute inset-0 mesh-gradient pointer-events-none" />
+      <div className="absolute top-20 right-[10%] w-[520px] h-[520px] bg-primary-400/10 rounded-full blur-[120px] pointer-events-none" />
 
-      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 w-full">
-        <div className="grid lg:grid-cols-2 gap-10 lg:gap-12 items-center">
-          {/* Left Content */}
+      <div className="relative section-container w-full">
+        <div className="grid lg:grid-cols-2 gap-12 lg:gap-8 items-center">
+          {/* Left Content + Live Pincode / Directory Search */}
           <motion.div
-            initial={{ opacity: 0, y: 30 }}
+            initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-            className="text-center lg:text-left"
+            transition={{ duration: 0.7 }}
+            className="max-w-xl"
           >
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.6, delay: 0.2 }}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-primary-50 border border-primary-100 mb-6 lg:mb-8"
-            >
+            <div className="inline-flex items-center gap-2.5 px-3.5 py-1.5 rounded-full bg-primary-50 border border-primary-200/80 mb-6">
               <span className="relative flex h-2 w-2">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75" />
-                <span className="relative inline-flex rounded-full h-2 w-2 bg-primary-500" />
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-500" />
               </span>
-              <span className="text-sm font-medium text-primary-700">
-                Early Access — Teghra, Bihar
+              <span className="text-xs font-semibold text-primary-800 tracking-wide">
+                Public Launch: {siteConfig.launchWindow} &bull; Teghra Mapping Live
               </span>
-            </motion.div>
+            </div>
 
-            <motion.h1
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, delay: 0.3 }}
-              className="font-display font-extrabold text-[2.5rem] sm:text-5xl lg:text-[3.5rem] xl:text-[4rem] leading-[1.08] tracking-[-0.025em] mb-5 lg:mb-6"
-            >
-              Your Coaching Life,{" "}
-              <span className="text-gradient">Reimagined.</span>
-            </motion.h1>
+            <h1 className="font-display font-bold text-4xl sm:text-5xl lg:text-[3.35rem] tracking-tight text-slate-900 leading-[1.09] mb-5">
+              Find Verified Coachings{" "}
+              <span className="text-gradient">On Your Neighborhood Map.</span>
+            </h1>
 
-            <motion.p
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.5 }}
-              className="text-base sm:text-lg text-text-secondary leading-relaxed max-w-lg mx-auto lg:mx-0 mb-8"
-            >
-              Discover nearby coachings, compare ratings, access homework &amp;
-              notes, manage schedules — escape the WhatsApp chaos and organize
-              everything in one beautiful app.
-            </motion.p>
+            <p className="text-base sm:text-lg text-slate-600 leading-relaxed mb-7">
+              Search real local coaching institutes by <strong>6-digit pincode</strong>, compare
+              transparent tuition fees &amp; batches, and organize homework &amp; study notes in one
+              student-first ecosystem.
+            </p>
 
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.7, delay: 0.6 }}
-              className="flex flex-col sm:flex-row gap-3 justify-center lg:justify-start"
+            {/* Instant Directory / Pincode Search Bar */}
+            <form
+              onSubmit={handleHeroSearch}
+              className="flex flex-col sm:flex-row gap-2.5 p-2 rounded-2xl bg-white border border-slate-200 shadow-premium mb-4"
             >
-              <a
-                href="/early-access"
-                className="group relative inline-flex items-center justify-center gap-2.5 px-7 py-3.5 text-[15px] font-semibold text-white bg-gradient-to-r from-primary-500 to-primary-600 rounded-2xl shadow-lg shadow-primary-500/20 hover:shadow-xl hover:shadow-primary-500/25 transition-all duration-300 transform hover:-translate-y-0.5"
-              >
-                {siteConfig.cta.primary}
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="transition-transform group-hover:translate-x-0.5">
-                  <line x1="5" y1="12" x2="19" y2="12" />
-                  <polyline points="12 5 19 12 12 19" />
+              <div className="relative flex-1 flex items-center">
+                <svg
+                  className="w-5 h-5 text-slate-400 ml-3 flex-shrink-0"
+                  fill="none"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
+                  />
                 </svg>
-                <span className="absolute inset-0 rounded-2xl bg-white/10 opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-              </a>
-              <a
-                href="/contact"
-                className="inline-flex items-center justify-center gap-2 px-7 py-3.5 text-[15px] font-semibold text-text-primary bg-white/80 backdrop-blur-sm border border-gray-200/80 rounded-2xl shadow-sm hover:shadow-md hover:border-gray-300 transition-all duration-300 transform hover:-translate-y-0.5"
+                <input
+                  type="text"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Enter pincode (851133), city, JEE, NEET, or coaching..."
+                  aria-label="Search coaching by pincode, subject, or name"
+                  className="w-full px-3 py-3 text-sm text-slate-900 placeholder-slate-400 bg-transparent focus:outline-none"
+                />
+              </div>
+              <button
+                type="submit"
+                className="px-6 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white font-semibold text-sm transition-all shadow-md flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"
               >
-                {siteConfig.cta.secondary}
-              </a>
-            </motion.div>
+                Explore Map
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+                  <polyline points="9 18 15 12 9 6" />
+                </svg>
+              </button>
+            </form>
 
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              transition={{ duration: 0.7, delay: 0.9 }}
-              className="mt-10 flex items-center gap-5 justify-center lg:justify-start"
-            >
-              <div className="flex -space-x-2.5">
-                {[
-                  "bg-gradient-to-br from-blue-400 to-blue-600",
-                  "bg-gradient-to-br from-purple-400 to-purple-600",
-                  "bg-gradient-to-br from-pink-400 to-pink-600",
-                  "bg-gradient-to-br from-emerald-400 to-emerald-600",
-                ].map((bg, i) => (
-                  <div
-                    key={i}
-                    className={`w-9 h-9 rounded-full ${bg} border-2 border-white flex items-center justify-center text-white text-[11px] font-bold shadow-sm`}
-                  >
-                    {["A", "R", "P", "S"][i]}
-                  </div>
-                ))}
-              </div>
-              <div className="border-l border-gray-200 pl-5">
-                <div className="flex items-center gap-0.5 mb-0.5">
-                  {[...Array(5)].map((_, i) => (
-                    <svg key={i} width="13" height="13" viewBox="0 0 24 24" fill="#FBBF24">
-                      <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" />
-                    </svg>
-                  ))}
-                </div>
-                <p className="text-[13px] text-text-secondary">
-                  Trusted by early adopters in Teghra
-                </p>
-              </div>
-            </motion.div>
+            {/* Quick Local Pincode Chips */}
+            <div className="flex flex-wrap items-center gap-2 mb-8">
+              <span className="text-xs text-slate-500 font-medium">Jump to map:</span>
+              {[
+                { label: "851133 Teghra", href: "/map?pincode=851133" },
+                { label: "851101 Begusarai", href: "/map?pincode=851101" },
+                { label: "800001 Patna", href: "/map?pincode=800001" },
+                { label: "110092 Delhi", href: "/map?pincode=110092" },
+              ].map((chip) => (
+                <Link
+                  key={chip.label}
+                  href={chip.href}
+                  className="px-3 py-1 rounded-full bg-slate-100 hover:bg-primary-50 border border-slate-200 hover:border-primary-300 text-xs font-medium text-slate-700 hover:text-primary-700 transition-colors"
+                >
+                  {chip.label}
+                </Link>
+              ))}
+            </div>
+
+            {/* Secondary Action Row */}
+            <div className="flex flex-wrap items-center gap-4">
+              <Link
+                href="/early-access"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-semibold text-sm transition-all shadow-md"
+              >
+                Reserve Early Access Pass
+              </Link>
+              <Link
+                href="/map?action=suggest"
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-2xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-semibold text-sm transition-all"
+              >
+                + List a Missing Coaching
+              </Link>
+            </div>
           </motion.div>
 
-          {/* Right - Phone Mockups */}
+          {/* Right Phone Showcases */}
           <motion.div
-            initial={{ opacity: 0, scale: 0.92, y: 20 }}
+            initial={{ opacity: 0, scale: 0.94, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            transition={{ duration: 1, delay: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            transition={{ duration: 0.9, delay: 0.2 }}
             className="relative flex justify-center items-center min-h-[420px] sm:min-h-[500px] lg:min-h-[560px]"
           >
             <div className="absolute inset-0 flex items-center justify-center">
@@ -140,7 +153,14 @@ export default function Hero() {
               className="relative z-20"
             >
               <div className="phone-frame w-[200px] sm:w-[240px] lg:w-[260px] aspect-[9/19.5] bg-white relative">
-                <Image src="/app-home.png" alt="CoachingsNearMe Home Screen" fill sizes="(max-width: 640px) 200px, (max-width: 1024px) 240px, 260px" className="object-cover" priority />
+                <Image
+                  src="/app-home.png"
+                  alt="CoachingsNearMe Home Screen"
+                  fill
+                  sizes="(max-width: 640px) 200px, (max-width: 1024px) 240px, 260px"
+                  className="object-cover"
+                  priority
+                />
               </div>
             </motion.div>
 
@@ -149,8 +169,14 @@ export default function Hero() {
               transition={{ duration: 7, repeat: Infinity, ease: "easeInOut", delay: 0.5 }}
               className="absolute z-10 left-0 sm:left-2 lg:left-0 top-10 sm:top-12"
             >
-              <div className="phone-frame w-[150px] sm:w-[180px] lg:w-[200px] aspect-[9/19.5] bg-white opacity-75 -rotate-6 relative">
-                <Image src="/app-search.png" alt="CoachingsNearMe Search" fill sizes="200px" className="object-cover" />
+              <div className="phone-frame w-[150px] sm:w-[180px] lg:w-[200px] aspect-[9/19.5] bg-white opacity-80 -rotate-6 relative">
+                <Image
+                  src="/app-search.png"
+                  alt="CoachingsNearMe Pincode Search"
+                  fill
+                  sizes="200px"
+                  className="object-cover"
+                />
               </div>
             </motion.div>
 
@@ -159,15 +185,21 @@ export default function Hero() {
               transition={{ duration: 8, repeat: Infinity, ease: "easeInOut", delay: 1 }}
               className="absolute z-10 right-0 sm:right-2 lg:right-0 top-8 sm:top-10"
             >
-              <div className="phone-frame w-[150px] sm:w-[180px] lg:w-[200px] aspect-[9/19.5] bg-white opacity-75 rotate-6 relative">
-                <Image src="/app-batch.png" alt="CoachingsNearMe Batch Workspace" fill sizes="200px" className="object-cover" />
+              <div className="phone-frame w-[150px] sm:w-[180px] lg:w-[200px] aspect-[9/19.5] bg-white opacity-80 rotate-6 relative">
+                <Image
+                  src="/app-batch.png"
+                  alt="CoachingsNearMe Batch Workspace"
+                  fill
+                  sizes="200px"
+                  className="object-cover"
+                />
               </div>
             </motion.div>
           </motion.div>
         </div>
       </div>
 
-      <div className="absolute bottom-0 left-0 right-0 h-24 bg-gradient-to-t from-white to-transparent" />
+      <div className="absolute bottom-0 left-0 right-0 h-20 bg-gradient-to-t from-white to-transparent pointer-events-none" />
     </section>
   );
 }

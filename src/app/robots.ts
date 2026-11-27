@@ -1,30 +1,24 @@
-import { MetadataRoute } from 'next';
-import { siteConfig } from '@/config/site';
+import { MetadataRoute } from "next";
+import { siteConfig } from "@/config/site";
 
 export default function robots(): MetadataRoute.Robots {
-  const defaultUrl = process.env.NEXT_PUBLIC_APP_URL || siteConfig.url;
-
   return {
     rules: [
       {
-        userAgent: '*',
-        allow: '/',
-        disallow: ['/api/'],
-      },
-      {
-        userAgent: [
-          'Googlebot',
-          'Bingbot',
-          'Applebot',
-          'GPTBot',
-          'PerplexityBot',
-          'ClaudeBot',
-          'Google-Extended',
-          'cohere-ai',
+        userAgent: "*",
+        allow: [
+          "/",
+          "/map",
+          "/coaching/",
+          "/coachings-in-",
+          "/early-access",
+          "/about",
+          "/contact",
+          "/.well-known/assetlinks.json",
         ],
-        allow: ['/', '/early-access', '/about', '/contact', '/privacy', '/terms'],
+        disallow: ["/api/", "/_next/"],
       },
     ],
-    sitemap: `${defaultUrl}/sitemap.xml`,
+    sitemap: `${siteConfig.url}/sitemap.xml`,
   };
 }
