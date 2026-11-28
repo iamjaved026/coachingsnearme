@@ -16,26 +16,23 @@ interface MapExplorerClientProps {
 }
 
 type MapLibreModule = typeof import("maplibre-gl");
-type WebMapStyle = "voyager" | "osm" | "satellite";
+type WebMapStyle = "streets" | "osm" | "satellite";
 
-const VOYAGER_STREETS_STYLE: StyleSpecification = {
+const ESRI_STREETS_STYLE: StyleSpecification = {
   version: 8,
   sources: {
-    "carto-voyager": {
+    "esri-streets": {
       type: "raster",
       tiles: [
-        "https://a.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://b.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://c.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
-        "https://d.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}@2x.png",
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}",
       ],
       tileSize: 256,
-      maxzoom: 18,
-      attribution: "© OpenStreetMap contributors © CARTO",
+      maxzoom: 17,
+      attribution: "Tiles &copy; Esri &mdash; Source: Esri, DeLorme, NAVTEQ, USGS, Intermap, iPC, NRCAN, Esri Japan, METI, Esri China, Esri Korea, Esri Thailand, NGCC, &copy; OpenStreetMap contributors",
     },
   },
   layers: [
-    { id: "voyager-base", type: "raster", source: "carto-voyager", minzoom: 0, maxzoom: 22 },
+    { id: "esri-streets-base", type: "raster", source: "esri-streets", minzoom: 0, maxzoom: 22 },
   ],
 };
 
@@ -47,7 +44,7 @@ const OSM_DETAILED_STYLE: StyleSpecification = {
       tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"],
       tileSize: 256,
       maxzoom: 19,
-      attribution: "© OpenStreetMap contributors",
+      attribution: "&copy; OpenStreetMap contributors",
     },
   },
   layers: [
@@ -65,7 +62,7 @@ const SATELLITE_COMPOSITE_STYLE: StyleSpecification = {
       ],
       tileSize: 256,
       maxzoom: 18,
-      attribution: "Tiles © Esri",
+      attribution: "Tiles &copy; Esri",
     },
     "esri-roads": {
       type: "raster",
@@ -73,7 +70,7 @@ const SATELLITE_COMPOSITE_STYLE: StyleSpecification = {
         "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
       ],
       tileSize: 256,
-      maxzoom: 18,
+      maxzoom: 17,
     },
     "esri-labels": {
       type: "raster",
@@ -81,7 +78,7 @@ const SATELLITE_COMPOSITE_STYLE: StyleSpecification = {
         "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
       ],
       tileSize: 256,
-      maxzoom: 18,
+      maxzoom: 17,
     },
   },
   layers: [
@@ -94,7 +91,7 @@ const SATELLITE_COMPOSITE_STYLE: StyleSpecification = {
 function getMapStyleSource(mode: WebMapStyle): StyleSpecification {
   if (mode === "osm") return OSM_DETAILED_STYLE;
   if (mode === "satellite") return SATELLITE_COMPOSITE_STYLE;
-  return VOYAGER_STREETS_STYLE;
+  return ESRI_STREETS_STYLE;
 }
 
 function renderMapMarkers(
@@ -171,7 +168,7 @@ export default function MapExplorerClient({
   const [queryInput, setQueryInput] = useState(initialQuery);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [maxFee, setMaxFee] = useState<number | undefined>(undefined);
-  const [mapStyle, setMapStyle] = useState<WebMapStyle>("voyager");
+  const [mapStyle, setMapStyle] = useState<WebMapStyle>("streets");
   const [data, setData] = useState<MapDirectoryResponse>(initialData);
   const [selectedId, setSelectedId] = useState<string | null>(initialData.items[0]?.id || null);
   const [loading, setLoading] = useState(false);
@@ -252,7 +249,7 @@ export default function MapExplorerClient({
 
       localMap = new maplibre.Map({
         container: mapContainerRef.current,
-        style: getMapStyleSource("voyager"),
+        style: getMapStyleSource("streets"),
         center: [initialData.center.longitude, initialData.center.latitude],
         zoom: initialData.center.zoom || 13.2,
         minZoom: 3,
@@ -551,7 +548,7 @@ export default function MapExplorerClient({
           <div className="absolute top-3 left-3 z-10 inline-flex p-1 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg gap-1">
             {(
               [
-                { id: "voyager", label: "Streets" },
+                { id: "streets", label: "Streets" },
                 { id: "osm", label: "OSM Map" },
                 { id: "satellite", label: "Satellite" },
               ] as const
