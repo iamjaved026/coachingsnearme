@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import type { Map as MapLibreMap, Marker as MapLibreMarker } from "maplibre-gl";
+import type { Map as MapLibreMap, Marker as MapLibreMarker, StyleSpecification } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import type { CoachingListItem, MapDirectoryResponse } from "@/lib/api";
 import MissingCoachingModal from "./MissingCoachingModal";
@@ -16,6 +16,48 @@ interface MapExplorerClientProps {
 }
 
 type MapLibreModule = typeof import("maplibre-gl");
+type WebMapStyle = "bright" | "minimal" | "satellite";
+
+const SATELLITE_COMPOSITE_STYLE: StyleSpecification = {
+  version: 8,
+  sources: {
+    "esri-imagery": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    },
+    "esri-roads": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    },
+    "esri-labels": {
+      type: "raster",
+      tiles: [
+        "https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}",
+      ],
+      tileSize: 256,
+      maxzoom: 19,
+    },
+  },
+  layers: [
+    { id: "sat-base", type: "raster", source: "esri-imagery" },
+    { id: "sat-roads", type: "raster", source: "esri-roads", paint: { "raster-opacity": 0.85 } },
+    { id: "sat-labels", type: "raster", source: "esri-labels" },
+  ],
+};
+
+function getMapStyleSource(mode: WebMapStyle): string | StyleSpecification {
+  if (mode === "minimal") return "https://tiles.openfreemap.org/styles/positron";
+  if (mode === "satellite") return SATELLITE_COMPOSITE_STYLE;
+  return "https://tiles.openfreemap.org/styles/bright";
+}
 
 function renderMapMarkers(
   map: MapLibreMap,
@@ -31,28 +73,32 @@ function renderMapMarkers(
   for (const item of items) {
     if (item.latitude == null || item.longitude == null) continue;
     const isSelected = item.id === selectedId;
+    const feeLabel = item.monthlyFee ? `₹${item.monthlyFee.toLocaleString("en-IN")}` : "Open";
+
     const el = document.createElement("button");
     el.type = "button";
-    el.className = `px-2.5 py-1 rounded-full text-[11px] font-bold shadow-lg border transition-transform cursor-pointer whitespace-nowrap ${
+    el.className = `px-2.5 py-1.5 rounded-full text-[11px] font-bold shadow-lg border transition-all cursor-pointer whitespace-nowrap flex items-center gap-1 ${
       isSelected
-        ? "bg-slate-900 text-white border-white scale-110 z-20"
+        ? "bg-slate-950 text-white border-white ring-4 ring-primary-500/35 scale-110 z-20"
         : item.isVerified
-        ? "bg-primary-600 text-white border-white hover:scale-105"
-        : "bg-white text-slate-900 border-slate-300 hover:scale-105"
+        ? "bg-primary-600 text-white border-white hover:bg-primary-700 hover:scale-105"
+        : "bg-white text-slate-900 border-slate-300 hover:border-primary-400 hover:scale-105"
     }`;
     el.textContent = item.isVerified
-      ? `✓ ${item.name.slice(0, 18)}`
-      : item.name.slice(0, 18);
+      ? `✓ ${item.name.slice(0, 14)} · ${feeLabel}`
+      : `${item.name.slice(0, 14)} · ${feeLabel}`;
 
     const safeTitle = item.name.replace(/[<>&]/g, "");
     const safeLoc = item.location.replace(/[<>&]/g, "");
-    const popup = new maplibre.Popup({ offset: 18, maxWidth: "250px" }).setHTML(
-      `<div style="font-family:Inter,sans-serif;padding:4px">
-        <div style="font-weight:700;font-size:13px;color:#0f172a;margin-bottom:2px">${safeTitle}</div>
-        <div style="font-size:11px;color:#475569;margin-bottom:6px">${safeLoc}</div>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px">
-          <span style="color:#d97706;font-weight:700">★ ${item.rating.toFixed(1)}</span>
-          <a href="/coaching/${encodeURIComponent(item.slug || item.id)}" style="color:#2563eb;font-weight:700;text-decoration:none">Open Profile →</a>
+    const safeSubjects = item.subjects.slice(0, 2).join(" • ").replace(/[<>&]/g, "");
+    const popup = new maplibre.Popup({ offset: 20, maxWidth: "270px" }).setHTML(
+      `<div style="font-family:Inter,sans-serif;padding:6px">
+        <div style="font-weight:800;font-size:13.5px;color:#0f172a;margin-bottom:2px">${safeTitle}</div>
+        <div style="font-size:11px;color:#475569;margin-bottom:4px">${safeLoc}</div>
+        ${safeSubjects ? `<div style="font-size:10.5px;color:#2563eb;font-weight:600;margin-bottom:8px">${safeSubjects}</div>` : ""}
+        <div style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid #e2e8f0;padding-top:6px;font-size:11px">
+          <span style="color:#d97706;font-weight:700">★ ${item.rating.toFixed(1)} · ${feeLabel}/mo</span>
+          <a href="/coaching/${encodeURIComponent(item.slug || item.id)}" style="color:#1d4ed8;font-weight:700;text-decoration:none">Profile →</a>
         </div>
       </div>`
     );
@@ -61,7 +107,7 @@ function renderMapMarkers(
     const lng = item.longitude;
     el.addEventListener("click", () => {
       onSelect(item.id);
-      map.flyTo({ center: [lng, lat], zoom: 15, essential: true });
+      map.flyTo({ center: [lng, lat], zoom: 15.2, essential: true });
     });
 
     const marker = new maplibre.Marker({ element: el })
@@ -87,9 +133,11 @@ export default function MapExplorerClient({
   const [queryInput, setQueryInput] = useState(initialQuery);
   const [verifiedOnly, setVerifiedOnly] = useState(false);
   const [maxFee, setMaxFee] = useState<number | undefined>(undefined);
+  const [mapStyle, setMapStyle] = useState<WebMapStyle>("bright");
   const [data, setData] = useState<MapDirectoryResponse>(initialData);
   const [selectedId, setSelectedId] = useState<string | null>(initialData.items[0]?.id || null);
   const [loading, setLoading] = useState(false);
+  const [locatingGps, setLocatingGps] = useState(false);
   const [mobileView, setMobileView] = useState<"split" | "map" | "list">("split");
   const [suggestOpen, setSuggestOpen] = useState(autoOpenSuggest);
 
@@ -122,7 +170,7 @@ export default function MapExplorerClient({
         if (mapRef.current && json.data.center) {
           mapRef.current.flyTo({
             center: [json.data.center.longitude, json.data.center.latitude],
-            zoom: json.data.center.zoom || 13.5,
+            zoom: json.data.center.zoom || 13.8,
             essential: true,
           });
         }
@@ -132,6 +180,27 @@ export default function MapExplorerClient({
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleUseMyLocation = () => {
+    if (typeof navigator === "undefined" || !navigator.geolocation) return;
+    setLocatingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLocatingGps(false);
+        if (mapRef.current) {
+          mapRef.current.flyTo({
+            center: [pos.coords.longitude, pos.coords.latitude],
+            zoom: 14.5,
+            essential: true,
+          });
+        }
+      },
+      () => {
+        setLocatingGps(false);
+      },
+      { enableHighAccuracy: true, timeout: 6000 }
+    );
   };
 
   useEffect(() => {
@@ -145,9 +214,9 @@ export default function MapExplorerClient({
 
       localMap = new maplibre.Map({
         container: mapContainerRef.current,
-        style: "https://tiles.openfreemap.org/styles/liberty",
+        style: getMapStyleSource("bright"),
         center: [initialData.center.longitude, initialData.center.latitude],
-        zoom: initialData.center.zoom || 12.8,
+        zoom: initialData.center.zoom || 13.2,
         attributionControl: { compact: true },
       });
 
@@ -168,6 +237,12 @@ export default function MapExplorerClient({
     };
   }, [initialData]);
 
+  // Switch map layer style smoothly when user clicks Streets / Minimal / Satellite
+  useEffect(() => {
+    if (!mapRef.current) return;
+    mapRef.current.setStyle(getMapStyleSource(mapStyle));
+  }, [mapStyle]);
+
   useEffect(() => {
     if (!mapRef.current) return;
     import("maplibre-gl").then((maplibre) => {
@@ -182,7 +257,7 @@ export default function MapExplorerClient({
     if (mapRef.current && item.latitude != null && item.longitude != null) {
       mapRef.current.flyTo({
         center: [item.longitude, item.latitude],
-        zoom: 15.2,
+        zoom: 15.4,
         essential: true,
       });
     }
@@ -206,7 +281,7 @@ export default function MapExplorerClient({
               onChange={(e) => setPincodeInput(e.target.value.replace(/\D/g, ""))}
               placeholder="PIN e.g. 851133"
               aria-label="Filter by 6-digit pincode"
-              className="w-36 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-primary-600"
+              className="w-32 px-3.5 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-sm font-semibold text-slate-900 focus:outline-none focus:border-primary-600"
             />
             <input
               type="text"
@@ -222,6 +297,15 @@ export default function MapExplorerClient({
               className="px-5 py-2.5 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-sm font-semibold cursor-pointer"
             >
               {loading ? "Locating..." : "Search Area"}
+            </button>
+            <button
+              type="button"
+              onClick={handleUseMyLocation}
+              disabled={locatingGps}
+              title="Center map on your current location"
+              className="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-200 text-slate-800 text-xs font-semibold cursor-pointer whitespace-nowrap"
+            >
+              {locatingGps ? "GPS..." : "Near Me"}
             </button>
           </form>
 
@@ -422,6 +506,30 @@ export default function MapExplorerClient({
           }`}
         >
           <div ref={mapContainerRef} className="w-full h-full" />
+
+          {/* Top-left Interactive 3-Style Layer Switcher */}
+          <div className="absolute top-3 left-3 z-10 inline-flex p-1 rounded-xl bg-white/95 backdrop-blur-md border border-slate-200 shadow-lg gap-1">
+            {(
+              [
+                { id: "bright", label: "Streets" },
+                { id: "minimal", label: "Minimal" },
+                { id: "satellite", label: "Satellite" },
+              ] as const
+            ).map((layer) => (
+              <button
+                key={layer.id}
+                type="button"
+                onClick={() => setMapStyle(layer.id)}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
+                  mapStyle === layer.id
+                    ? "bg-slate-900 text-white shadow-xs"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                {layer.label}
+              </button>
+            ))}
+          </div>
 
           <div className="absolute bottom-4 left-4 right-4 sm:right-auto z-10 flex flex-wrap gap-1.5 pointer-events-none">
             {[
