@@ -4,6 +4,7 @@ import { notFound, permanentRedirect } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import CoachingInteractiveActions from "@/components/coaching/CoachingInteractiveActions";
+import CoachingGallery from "@/components/coaching/CoachingGallery";
 import { constructMetadata } from "@/config/seo";
 import { siteConfig } from "@/config/site";
 import { fetchCoachingProfile } from "@/lib/api";
@@ -72,6 +73,18 @@ export default async function CoachingDetailPage({
           `${coaching.name} ${coaching.location}`
         )}`;
 
+  const galleryImages = Array.from(
+    new Set(
+      [
+        coaching.bannerUrl,
+        coaching.imageUrl,
+        coaching.logoUrl,
+        ...(coaching.gallery || []).map((g) => g.url),
+        `${siteConfig.url}/coaching/${finalSlug}/opengraph-image`,
+      ].filter((u): u is string => Boolean(u))
+    )
+  );
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -81,14 +94,20 @@ export default async function CoachingDetailPage({
         name: coaching.name,
         description: coaching.description,
         url: canonicalUrl,
-        image: [
-          coaching.bannerUrl ||
-            coaching.imageUrl ||
-            coaching.logoUrl ||
-            `${siteConfig.url}/coaching/${finalSlug}/opengraph-image`,
-        ],
+        image: galleryImages,
         telephone: coaching.phone || undefined,
         email: coaching.email || undefined,
+        foundingDate: coaching.establishedYear ? String(coaching.establishedYear) : undefined,
+        knowsLanguage:
+          coaching.languages && coaching.languages.length > 0 ? coaching.languages : undefined,
+        amenityFeature:
+          coaching.amenities && coaching.amenities.length > 0
+            ? coaching.amenities.map((name) => ({
+                "@type": "LocationFeatureSpecification",
+                name,
+                value: true,
+              }))
+            : undefined,
         priceRange: coaching.monthlyFee
           ? `₹${coaching.monthlyFee}/month`
           : undefined,
@@ -128,10 +147,16 @@ export default async function CoachingDetailPage({
           {
             "@type": "ListItem",
             position: 2,
+            name: "Map Directory",
+            item: `${siteConfig.url}/map`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
             name: `Coachings in ${cityName}`,
             item: `${siteConfig.url}/coachings-in-${citySlug}`,
           },
-          { "@type": "ListItem", position: 3, name: coaching.name, item: canonicalUrl },
+          { "@type": "ListItem", position: 4, name: coaching.name, item: canonicalUrl },
         ],
       },
     ],
@@ -263,6 +288,16 @@ export default async function CoachingDetailPage({
                         🎓 {coaching.board}
                       </span>
                     )}
+                    {coaching.establishedYear && (
+                      <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
+                        🏛 Est. {coaching.establishedYear}
+                      </span>
+                    )}
+                    {coaching.teachingModes && coaching.teachingModes.length > 0 && (
+                      <span className="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
+                        {coaching.teachingModes.join(" · ")}
+                      </span>
+                    )}
                   </div>
                 </div>
               </div>
@@ -389,6 +424,47 @@ export default async function CoachingDetailPage({
                 )}
               </section>
 
+              <CoachingGallery
+                coachingName={coaching.name}
+                items={coaching.gallery || []}
+              />
+
+              {((coaching.amenities && coaching.amenities.length > 0) ||
+                (coaching.languages && coaching.languages.length > 0) ||
+                coaching.landmark) && (
+                <section className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
+                  <h2 className="font-display font-bold text-xl text-slate-900 mb-4">
+                    Campus Facilities &amp; Study Environment
+                  </h2>
+                  <div className="space-y-3">
+                    {coaching.landmark && (
+                      <p className="text-xs text-slate-600">
+                        <span className="font-bold text-slate-800">Nearest Landmark:</span>{" "}
+                        {coaching.landmark}
+                      </p>
+                    )}
+                    {coaching.languages && coaching.languages.length > 0 && (
+                      <p className="text-xs text-slate-600">
+                        <span className="font-bold text-slate-800">Medium of Instruction:</span>{" "}
+                        {coaching.languages.join(", ")}
+                      </p>
+                    )}
+                    {coaching.amenities && coaching.amenities.length > 0 && (
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {coaching.amenities.map((am) => (
+                          <span
+                            key={am}
+                            className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900"
+                          >
+                            ✓ {am}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </section>
+              )}
+
               {/* Academic & Facility Scorecard */}
               <section className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
                 <h2 className="font-display font-bold text-xl text-slate-900 mb-4">
@@ -458,7 +534,7 @@ export default async function CoachingDetailPage({
             <section className="mt-12">
               <div className="flex items-center justify-between mb-5">
                 <h2 className="font-display font-bold text-2xl text-slate-900">
-                  Other Coachings Near {cityName}
+                  Coachings Near {cityName} (Within 35 km)
                 </h2>
                 <Link
                   href={`/coachings-in-${citySlug}`}

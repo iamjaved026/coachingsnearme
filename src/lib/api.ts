@@ -46,6 +46,13 @@ export interface CoachingListItem {
   updatedAt?: string;
 }
 
+export interface CoachingGalleryItem {
+  id: string;
+  url: string;
+  category: string;
+  caption?: string;
+}
+
 export interface CoachingProfile extends CoachingListItem {
   schedule?: string;
   seatsLeft?: number;
@@ -61,6 +68,11 @@ export interface CoachingProfile extends CoachingListItem {
   teacherName?: string;
   fullAddress?: string;
   landmark?: string;
+  establishedYear?: number;
+  teachingModes?: string[];
+  languages?: string[];
+  amenities?: string[];
+  gallery?: CoachingGalleryItem[];
   batches?: CoachingBatchItem[];
   nearbyCoachings?: CoachingListItem[];
 }
