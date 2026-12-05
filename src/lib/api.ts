@@ -162,6 +162,22 @@ async function safeFetchJson<T>(
   }
 }
 
+export interface CoachingSeoStatus {
+  action: "ok" | "redirect" | "gone" | "not_found";
+  httpStatus: 200 | 301 | 404 | 410;
+  canonicalSlug?: string;
+  seoNoindex?: boolean;
+  lastModifiedAt?: string | null;
+  reason?: string;
+}
+
+export async function fetchCoachingSeoStatus(idOrSlug: string): Promise<CoachingSeoStatus | null> {
+  return safeFetchJson<CoachingSeoStatus>(
+    `${getApiBaseUrl()}/v1/seo/coaching-status/${encodeURIComponent(idOrSlug)}`,
+    { revalidate: 60 }
+  );
+}
+
 export async function fetchCoachingProfile(idOrSlug: string): Promise<CoachingProfile | null> {
   return safeFetchJson<CoachingProfile>(
     `${getApiBaseUrl()}/v1/coachings/${encodeURIComponent(idOrSlug)}`,

@@ -20,10 +20,13 @@ export async function generateMetadata({
 }): Promise<Metadata> {
   const { city } = await params;
   const displayName = formatCityName(city);
+  const live = await fetchCityDirectory(city);
+  const isEmpty = !live || live.totalCount === 0;
   return constructMetadata({
     title: `Best Coaching Institutes in ${displayName} — Fees, Map & Reviews`,
     description: `Compare verified local coaching centers in ${displayName}, check monthly tuition fees, JEE/NEET & Board batches, and find institutes near your pincode.`,
     canonical: `${siteConfig.url}/coachings-in-${city}`,
+    noIndex: isEmpty,
   });
 }
 
@@ -43,7 +46,7 @@ export default async function CityDirectoryPage({
     category: null,
     totalCount: 0,
     verifiedCount: 0,
-    avgMonthlyFee: 2500,
+    avgMonthlyFee: 0,
     pincodes: [],
     topSubjects: [],
     coachings: [],

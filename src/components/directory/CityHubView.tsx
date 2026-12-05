@@ -130,7 +130,9 @@ export default function CityHubView({
                 <div className="text-xs text-slate-300">Field Verified</div>
               </div>
               <div className="rounded-2xl bg-white/10 p-4 border border-white/10">
-                <div className="text-2xl font-bold">₹{detail.avgMonthlyFee}</div>
+                <div className="text-2xl font-bold">
+                  {detail.avgMonthlyFee > 0 ? `₹${detail.avgMonthlyFee.toLocaleString("en-IN")}` : "—"}
+                </div>
                 <div className="text-xs text-slate-300">Avg Fee / Month</div>
               </div>
               <div className="rounded-2xl bg-white/10 p-4 border border-white/10">

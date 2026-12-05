@@ -7,7 +7,7 @@ import CoachingInteractiveActions from "@/components/coaching/CoachingInteractiv
 import CoachingGallery from "@/components/coaching/CoachingGallery";
 import { constructMetadata } from "@/config/seo";
 import { siteConfig } from "@/config/site";
-import { fetchCoachingProfile } from "@/lib/api";
+import { fetchCoachingProfile, fetchCoachingSeoStatus } from "@/lib/api";
 
 export const revalidate = 60;
 
@@ -17,7 +17,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const coaching = await fetchCoachingProfile(slug);
+  const [coaching, seoStatus] = await Promise.all([
+    fetchCoachingProfile(slug),
+    fetchCoachingSeoStatus(slug),
+  ]);
   if (!coaching) {
     return constructMetadata({ title: "Coaching Not Found", noIndex: true });
   }
@@ -33,6 +36,7 @@ export async function generateMetadata({
       coaching.description ||
       `${coaching.name} in ${coaching.location}. Explore courses (${subjectsStr}), monthly fees, timings & student reviews on CoachingsNearMe.`,
     canonical,
+    noIndex: Boolean(seoStatus?.seoNoindex),
     image: `${siteConfig.url}/coaching/${finalSlug}/opengraph-image`,
     keywords: [
       coaching.name,
@@ -53,6 +57,10 @@ export default async function CoachingDetailPage({
   const coaching = await fetchCoachingProfile(slug);
 
   if (!coaching) {
+    const seoStatus = await fetchCoachingSeoStatus(slug);
+    if (seoStatus?.action === "redirect" && seoStatus.canonicalSlug) {
+      permanentRedirect(`/coaching/${seoStatus.canonicalSlug}`);
+    }
     notFound();
   }
 
@@ -159,6 +167,26 @@ export default async function CoachingDetailPage({
           { "@type": "ListItem", position: 4, name: coaching.name, item: canonicalUrl },
         ],
       },
+      ...((coaching.batches || []).slice(0, 10).map((batch) => ({
+        "@type": "Course",
+        name: batch.name,
+        description: [batch.course, batch.subject, batch.schedule, batch.time_range]
+          .filter(Boolean)
+          .join(" • "),
+        provider: {
+          "@id": `${canonicalUrl}#org`,
+        },
+        ...(batch.fee && batch.fee > 0
+          ? {
+              offers: {
+                "@type": "Offer",
+                price: batch.fee,
+                priceCurrency: "INR",
+                availability: "https://schema.org/InStock",
+              },
+            }
+          : {}),
+      }))),
     ],
   };
 
@@ -561,7 +589,7 @@ export default async function CoachingDetailPage({
                     </h3>
                     <p className="text-xs text-slate-500 truncate mt-1">{near.location}</p>
                     <div className="mt-3 text-xs font-semibold text-primary-700">
-                      ₹{(near.monthlyFee || 2500).toLocaleString("en-IN")}/mo
+                      {near.monthlyFee ? `₹${near.monthlyFee.toLocaleString("en-IN")}/mo` : "Fee on inquiry"}
                     </div>
                   </Link>
                 ))}

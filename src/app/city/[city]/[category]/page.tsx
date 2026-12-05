@@ -21,10 +21,13 @@ export async function generateMetadata({
   const { city, category } = await params;
   const cityLabel = formatWord(city);
   const catLabel = formatWord(category);
+  const live = await fetchCityDirectory(city, category.replace(/-/g, " "));
+  const isEmpty = !live || live.totalCount === 0;
   return constructMetadata({
     title: `Best ${catLabel} Coachings in ${cityLabel} — Fees & Batches`,
     description: `Compare top ${catLabel} coaching institutes in ${cityLabel}, batch schedules, tuition fees, and verified student reviews on CoachingsNearMe.`,
     canonical: `${siteConfig.url}/coachings-in-${city}/${category}`,
+    noIndex: isEmpty,
   });
 }
 
@@ -43,7 +46,7 @@ export default async function CityCategoryDirectoryPage({
     category,
     totalCount: 0,
     verifiedCount: 0,
-    avgMonthlyFee: 2500,
+    avgMonthlyFee: 0,
     pincodes: [],
     topSubjects: [],
     coachings: [],
