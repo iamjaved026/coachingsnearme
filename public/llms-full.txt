@@ -52,7 +52,14 @@
 
 | Route | Purpose | Audience |
 | :--- | :--- | :--- |
-| `https://coachingsnearme.in/` | Landing page, platform highlights, pilot feedback | Public |
+| `https://coachingsnearme.in/` | Landing page, pincode search hero, pilot feedback | Public |
+| `https://coachingsnearme.in/map` | Interactive GPS & 6-digit pincode coaching map explorer | Public |
+| `https://coachingsnearme.in/coaching/[slug]` | Verified coaching detail page with fees, batches & Schema.org JSON-LD | Public |
+| `https://coachingsnearme.in/coachings-in-[city]` | City & pincode coaching hub (e.g. `teghra`, `begusarai`, `patna`) | Public |
+| `https://coachingsnearme.in/sitemap.xml` | Dynamic PostgreSQL-backed XML master sitemap index | Search & AI Crawlers |
+| `https://coachingsnearme.in/sitemaps/coachings-1.xml` | Dynamic coaching institute URL sitemap shard | Search & AI Crawlers |
+| `https://coachingsnearme.in/sitemaps/locations.xml` | Dynamic city & exam category hub sitemap | Search & AI Crawlers |
+| `https://coachingsnearme.in/llms.txt` | Dynamic AI assistant overview & live city index | AI Crawlers & LLMs |
 | `https://coachingsnearme.in/early-access` | Multi-persona early access registration form | Prospective Users |
 | `https://coachingsnearme.in/about` | Story, mission, and founder vision | Public |
 | `https://coachingsnearme.in/contact` | Official communication desk, phone, email, and office address | All |

@@ -14,6 +14,10 @@ const nextConfig: NextConfig = {
         source: "/coachings-in-:city/:category",
         destination: "/city/:city/:category",
       },
+      {
+        source: "/:key([a-fA-F0-9-]{24,128})\\.txt",
+        destination: "/api/indexnow-key?key=:key",
+      },
     ];
   },
   async headers() {

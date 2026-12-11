@@ -17,12 +17,25 @@ const outfit = Outfit({
 import { constructMetadata } from "@/config/seo";
 import { siteConfig } from "@/config/site";
 
+const verificationOther: Record<string, string> = {};
+if (process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION) {
+  verificationOther["msvalidate.01"] = process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION;
+}
+
 export const metadata: Metadata = {
   ...constructMetadata(),
-  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+  ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION ||
+  process.env.NEXT_PUBLIC_YANDEX_SITE_VERIFICATION ||
+  Object.keys(verificationOther).length > 0
     ? {
         verification: {
-          google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION,
+          ...(process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION
+            ? { google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION }
+            : {}),
+          ...(process.env.NEXT_PUBLIC_YANDEX_SITE_VERIFICATION
+            ? { yandex: process.env.NEXT_PUBLIC_YANDEX_SITE_VERIFICATION }
+            : {}),
+          ...(Object.keys(verificationOther).length > 0 ? { other: verificationOther } : {}),
         },
       }
     : {}),

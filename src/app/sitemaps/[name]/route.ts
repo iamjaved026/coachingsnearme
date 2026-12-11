@@ -64,7 +64,7 @@ export async function GET(
         headers: {
           ETag: res.headers.get("etag") || "",
           "Last-Modified": res.headers.get("last-modified") || "",
-          "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=1800",
+          "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600",
           Vary: "Accept-Encoding",
         },
       });
@@ -84,7 +84,7 @@ export async function GET(
           ...(res.headers.get("last-modified")
             ? { "Last-Modified": res.headers.get("last-modified")! }
             : {}),
-          "Cache-Control": "public, max-age=300, s-maxage=3600, stale-while-revalidate=1800",
+          "Cache-Control": "public, max-age=120, s-maxage=300, stale-while-revalidate=600",
           "X-Robots-Tag": "noindex",
           Vary: "Accept-Encoding",
         },
