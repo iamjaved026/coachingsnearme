@@ -1,6 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import {
+  ChatIcon,
+  CloseIcon,
+  DirectionsIcon,
+  PhoneIcon,
+  QrIcon,
+} from "./CoachingProfileIcons";
 
 interface CoachingInteractiveActionsProps {
   coachingId: string;
@@ -8,6 +15,13 @@ interface CoachingInteractiveActionsProps {
   canonicalUrl: string;
   isVerified: boolean;
   city: string;
+  phone?: string;
+  whatsapp?: string;
+  directionsUrl: string;
+  feeLabel: string;
+  modeLabel: string;
+  scheduleLabel: string;
+  updatedLabel: string;
 }
 
 export default function CoachingInteractiveActions({
@@ -16,8 +30,15 @@ export default function CoachingInteractiveActions({
   canonicalUrl,
   isVerified,
   city,
+  phone,
+  whatsapp,
+  directionsUrl,
+  feeLabel,
+  modeLabel,
+  scheduleLabel,
+  updatedLabel,
 }: CoachingInteractiveActionsProps) {
-  const [modalMode, setModalMode] = useState<"none" | "claim" | "report" | "qr">("none");
+  const [modalMode, setModalMode] = useState<"none" | "claim" | "report" | "review" | "qr">("none");
   const [requesterName, setRequesterName] = useState("");
   const [requesterPhone, setRequesterPhone] = useState("");
   const [requesterEmail, setRequesterEmail] = useState("");
@@ -29,7 +50,16 @@ export default function CoachingInteractiveActions({
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [copiedBadge, setCopiedBadge] = useState(false);
 
-  const badgeHtml = `<a href="${canonicalUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#0f172a;color:#ffffff;font-family:sans-serif;font-size:12px;font-weight:700;text-decoration:none;border:1px solid #334155;">✓ ${isVerified ? "Verified" : "Listed"} on CoachingsNearMe.in</a>`;
+  const badgeHtml = `<a href="${canonicalUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:10px;background:#00142F;color:#ffffff;font-family:sans-serif;font-size:12px;font-weight:700;text-decoration:none;border:1px solid #334155;">✓ ${isVerified ? "Verified" : "Listed"} on CoachingsNearMe.in</a>`;
+
+  useEffect(() => {
+    const onOpenModal = (e: Event) => {
+      const mode = (e as CustomEvent<{ mode?: "claim" | "report" | "review" | "qr" }>).detail?.mode;
+      if (mode) setModalMode(mode);
+    };
+    window.addEventListener("cnm:open-trust-modal", onOpenModal);
+    return () => window.removeEventListener("cnm:open-trust-modal", onOpenModal);
+  }, []);
 
   useEffect(() => {
     if (modalMode !== "qr" || qrDataUrl) return;
@@ -37,46 +67,36 @@ export default function CoachingInteractiveActions({
       QRCode.toDataURL(canonicalUrl, {
         width: 320,
         margin: 2,
-        color: { dark: "#0f172a", light: "#ffffff" },
+        color: { dark: "#00142F", light: "#ffffff" },
       }).then(setQrDataUrl);
     });
   }, [modalMode, canonicalUrl, qrDataUrl]);
 
-  const handleShare = async () => {
-    const shareText = `Check out ${coachingName} (${city}) on CoachingsNearMe!\n${canonicalUrl}`;
-    if (typeof navigator !== "undefined" && navigator.share) {
-      try {
-        await navigator.share({
-          title: `${coachingName} | CoachingsNearMe`,
-          text: shareText,
-          url: canonicalUrl,
-        });
-        return;
-      } catch {
-        // User cancelled or fallback to clipboard
-      }
-    }
-    await navigator.clipboard.writeText(canonicalUrl);
-    setSubmitMsg("Profile link copied to clipboard!");
-    setTimeout(() => setSubmitMsg(""), 2500);
-  };
+  const cleanWa = whatsapp ? whatsapp.replace(/\D/g, "") : "";
+  const waHref = cleanWa
+    ? `https://wa.me/${cleanWa.length === 10 ? `91${cleanWa}` : cleanWa}?text=${encodeURIComponent(
+        `Hi ${coachingName} team, I found your institute on CoachingsNearMe.in (${city}) and would like to know batch timings and fee details.`
+      )}`
+    : null;
 
   const handleTrustSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitErr("");
     setSubmitting(true);
     try {
+      const type = modalMode === "claim" ? "claim" : "report_info";
+      const prefix = modalMode === "review" ? "[Student Feedback] " : "";
       const res = await fetch("/api/coachings/trust-action", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           slugOrId: coachingId,
-          type: modalMode === "claim" ? "claim" : "report_info",
+          type,
           requesterName: requesterName.trim(),
           requesterPhone: requesterPhone.trim() || null,
           requesterEmail: requesterEmail.trim() || null,
           requesterRole: modalMode === "claim" ? "owner" : "student",
-          details: details.trim(),
+          details: `${prefix}${details.trim()}`,
           websiteUrl,
         }),
       });
@@ -85,7 +105,7 @@ export default function CoachingInteractiveActions({
         setSubmitErr(json?.error?.message || "Please verify your details and retry.");
         return;
       }
-      setSubmitMsg(json.data?.message || "Submitted cleanly!");
+      setSubmitMsg(json.data?.message || "Submitted cleanly! Our verification desk has logged your note.");
       setModalMode("none");
       setRequesterName("");
       setDetails("");
@@ -111,62 +131,152 @@ export default function CoachingInteractiveActions({
   };
 
   return (
-    <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          onClick={handleShare}
-          className="flex-1 min-w-[120px] px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-semibold cursor-pointer"
-        >
-          Share Profile
-        </button>
+    <div className="flex flex-col gap-4">
+      {/* Primary Action Card */}
+      <article className="bg-white border border-[#CBD5E1] rounded-xl p-5 flex flex-col gap-4">
+        <header className="flex items-baseline justify-between gap-2 pb-3 border-b border-[#CBD5E1]">
+          <div>
+            <span className="block font-semibold text-[11px] uppercase tracking-wider text-[#475569]">
+              Starting Fee
+            </span>
+            <div className="font-cnm-display text-[22px] text-[#00142F] tabular-nums leading-tight mt-0.5">
+              {feeLabel}
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded bg-[#DCFCE7] text-[#14532D] text-[12px] font-semibold">
+            {modeLabel}
+          </span>
+        </header>
+
+        <div className="flex flex-col gap-2">
+          {phone ? (
+            <a
+              href={`tel:${phone}`}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#1D4ED8] hover:bg-[#0F294A] text-white text-[14px] font-semibold transition-colors"
+            >
+              <PhoneIcon className="w-4 h-4" />
+              <span>Call Institute</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModalMode("report")}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#1D4ED8] hover:bg-[#0F294A] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+            >
+              <PhoneIcon className="w-4 h-4" />
+              <span>Request Contact Number</span>
+            </button>
+          )}
+
+          {waHref ? (
+            <a
+              href={waHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-[14px] font-semibold transition-colors"
+            >
+              <ChatIcon className="w-4 h-4" />
+              <span>WhatsApp Inquiry</span>
+            </a>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setModalMode("claim")}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-3 rounded-lg bg-[#15803D] hover:bg-[#14532D] text-white text-[14px] font-semibold transition-colors cursor-pointer"
+            >
+              <ChatIcon className="w-4 h-4" />
+              <span>Inquiry / Claim Desk</span>
+            </button>
+          )}
+
+          <a
+            href={directionsUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-white border border-[#CBD5E1] hover:bg-[#F1F5F9] text-[#0B1C30] text-[14px] font-semibold transition-colors"
+          >
+            <DirectionsIcon className="w-4 h-4" />
+            <span>Get Directions</span>
+          </a>
+        </div>
+
+        <footer className="pt-3 border-t border-[#CBD5E1] flex flex-col gap-1.5 text-[13px] text-[#475569]">
+          <div className="flex items-center justify-between gap-2">
+            <span>Operating Hours</span>
+            <span className="text-[#00142F] font-semibold text-right">{scheduleLabel}</span>
+          </div>
+          <div className="flex items-center justify-between gap-2">
+            <span>Directory Status</span>
+            <span className="text-[#00142F] font-semibold">
+              {isVerified ? "Field Verified" : "Listed in Directory"}
+            </span>
+          </div>
+        </footer>
+      </article>
+
+      {/* Transparency & Owner Actions */}
+      <div className="bg-white border border-[#CBD5E1] rounded-xl p-4 flex flex-col gap-2.5">
+        <div className="flex items-center justify-between text-[12px] font-semibold text-[#475569]">
+          <span>Last updated</span>
+          <span className="text-[#00142F]">{updatedLabel}</span>
+        </div>
+
+        <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#CBD5E1] text-[12px] font-semibold">
+          <button
+            type="button"
+            onClick={() => setModalMode("report")}
+            className="text-[#475569] hover:text-[#00142F] underline cursor-pointer"
+          >
+            Report incorrect info
+          </button>
+          <button
+            type="button"
+            onClick={() => setModalMode("claim")}
+            className="text-[#1D4ED8] hover:text-[#0F294A] cursor-pointer"
+          >
+            Claim this institute
+          </button>
+        </div>
+
         <button
           type="button"
           onClick={() => setModalMode("qr")}
-          className="flex-1 min-w-[120px] px-4 py-2.5 rounded-xl bg-primary-50 hover:bg-primary-100 border border-primary-200 text-primary-700 text-xs font-semibold cursor-pointer"
+          className="w-full mt-1 py-2 px-3 rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#00142F] text-[12px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
         >
-          QR Standee &amp; Badge
+          <QrIcon className="w-4 h-4 text-[#1D4ED8]" />
+          <span>QR Standee &amp; Embed Badge</span>
         </button>
+
+        {submitMsg && (
+          <div className="p-3 rounded-lg bg-[#DCFCE7] border border-[#86EFAC] text-xs text-[#14532D] font-medium">
+            {submitMsg}
+          </div>
+        )}
       </div>
 
-      <div className="pt-2 border-t border-slate-100 flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={() => setModalMode("claim")}
-          className="w-full py-2.5 px-4 rounded-xl border border-slate-200 hover:bg-slate-50 text-left text-xs font-semibold text-slate-800 flex items-center justify-between cursor-pointer"
+      {/* Claim / Report / Review Modal */}
+      {(modalMode === "claim" || modalMode === "report" || modalMode === "review") && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[85] bg-[#00142F]/60 backdrop-blur-xs flex items-center justify-center p-4"
         >
-          <span>🏛️ Own or Manage this Coaching? Claim Profile</span>
-          <span className="text-primary-600">&rarr;</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setModalMode("report")}
-          className="w-full py-2 px-4 rounded-xl text-left text-xs text-slate-500 hover:text-slate-800 hover:bg-slate-50 cursor-pointer"
-        >
-          🛠️ Spot wrong fee, timing or address? Report Update
-        </button>
-      </div>
-
-      {submitMsg && (
-        <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-700 font-medium">
-          {submitMsg}
-        </div>
-      )}
-
-      {/* Claim / Report Modal */}
-      {(modalMode === "claim" || modalMode === "report") && (
-        <div className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-md p-6">
+          <div className="bg-white rounded-xl border border-[#CBD5E1] w-full max-w-md p-6">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display font-bold text-lg text-slate-900">
-                {modalMode === "claim" ? `Claim ${coachingName}` : `Report Update`}
+              <h3 className="font-cnm-display text-lg text-[#00142F]">
+                {modalMode === "claim"
+                  ? `Claim ${coachingName}`
+                  : modalMode === "review"
+                  ? `Share Student Feedback`
+                  : `Suggest an Edit`}
               </h3>
               <button
                 type="button"
                 onClick={() => setModalMode("none")}
-                className="text-slate-400 hover:text-slate-700 font-bold"
+                aria-label="Close modal"
+                className="w-8 h-8 rounded hover:bg-[#F1F5F9] flex items-center justify-center text-[#475569] cursor-pointer"
               >
-                ✕
+                <CloseIcon className="w-5 h-5" />
               </button>
             </div>
             <form onSubmit={handleTrustSubmit} className="space-y-3">
@@ -184,40 +294,45 @@ export default function CoachingInteractiveActions({
                 value={requesterName}
                 onChange={(e) => setRequesterName(e.target.value)}
                 placeholder="Your Full Name *"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] text-sm text-[#0B1C30]"
               />
               <input
                 type="tel"
                 value={requesterPhone}
                 onChange={(e) => setRequesterPhone(e.target.value)}
                 placeholder="10-digit Mobile / WhatsApp"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] text-sm text-[#0B1C30]"
               />
               <input
                 type="email"
                 value={requesterEmail}
                 onChange={(e) => setRequesterEmail(e.target.value)}
-                placeholder="Official Email (Optional)"
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                placeholder="Email (Optional)"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] text-sm text-[#0B1C30]"
               />
               <textarea
-                rows={3}
                 required
-                minLength={10}
+                rows={3}
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
                 placeholder={
                   modalMode === "claim"
-                    ? "Describe your role at this coaching center and preferred callback timing..."
-                    : "Tell us what phone number, fee, or address needs updating..."
+                    ? "Your designation (Director / Owner) & official contact note..."
+                    : modalMode === "review"
+                    ? "Share your genuine experience on Teaching Quality, Batches, and Infrastructure..."
+                    : "Tell us what fee, timing, facility, or address should be updated..."
                 }
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                className="w-full px-3.5 py-2.5 rounded-lg border border-[#CBD5E1] text-sm text-[#0B1C30]"
               />
-              {submitErr && <p className="text-xs text-rose-600">{submitErr}</p>}
+              {submitErr && (
+                <div className="p-2.5 rounded-lg bg-[#FFDAD6] text-xs text-[#93000A] font-medium">
+                  {submitErr}
+                </div>
+              )}
               <button
                 type="submit"
                 disabled={submitting}
-                className="w-full py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold cursor-pointer"
+                className="w-full py-2.5 rounded-lg bg-[#1D4ED8] hover:bg-[#0F294A] text-white text-sm font-semibold disabled:opacity-60 cursor-pointer"
               >
                 {submitting ? "Submitting..." : "Submit Request"}
               </button>
@@ -226,72 +341,131 @@ export default function CoachingInteractiveActions({
         </div>
       )}
 
-      {/* Printable QR Standee & Backlink Embed Badge Modal */}
+      {/* QR Standee & Backlink Badge Modal */}
       {modalMode === "qr" && (
-        <div className="fixed inset-0 z-[70] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-slate-200 shadow-2xl w-full max-w-lg p-6">
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="font-display font-bold text-lg text-slate-900">
-                Institute Desk QR &amp; Embed Badge
-              </h3>
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-[85] bg-[#00142F]/60 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="bg-white rounded-xl border border-[#CBD5E1] w-full max-w-md p-6 text-center space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="font-cnm-display text-lg text-[#00142F]">Official Desk QR &amp; Badge</h3>
               <button
                 type="button"
                 onClick={() => setModalMode("none")}
-                className="text-slate-400 hover:text-slate-700 font-bold"
+                aria-label="Close modal"
+                className="w-8 h-8 rounded hover:bg-[#F1F5F9] flex items-center justify-center text-[#475569] cursor-pointer"
               >
-                ✕
+                <CloseIcon className="w-5 h-5" />
               </button>
             </div>
-            <div className="rounded-2xl bg-slate-50 border border-slate-200 p-5 text-center mb-4">
-              <div className="text-xs font-bold text-primary-700 uppercase tracking-wider mb-1">
-                CoachingsNearMe Official Desk Standee
-              </div>
-              <div className="font-display font-bold text-base text-slate-900 mb-3">
-                {coachingName}
-              </div>
+            <p className="text-xs text-[#475569]">
+              Print for your coaching reception desk so students can check verified batches &amp; directions in 1 scan.
+            </p>
+            <div className="p-4 rounded-xl bg-[#F8FAFC] border border-[#CBD5E1] inline-block">
               {qrDataUrl ? (
-                <img
-                  src={qrDataUrl}
-                  alt={`QR Code for ${coachingName}`}
-                  className="w-44 h-44 mx-auto rounded-xl border border-slate-200 bg-white p-2 shadow-sm"
-                />
+                <img src={qrDataUrl} alt={`${coachingName} QR Code`} className="w-48 h-48 mx-auto rounded" />
               ) : (
-                <div className="w-44 h-44 mx-auto rounded-xl bg-slate-200 animate-pulse" />
+                <div className="w-48 h-48 flex items-center justify-center text-xs text-[#64748B]">
+                  Generating QR...
+                </div>
               )}
-              <p className="text-[11px] text-slate-600 mt-3">
-                Scan with Google Lens or phone camera to view live batches, fee table, and open in
-                CoachingsNearMe Android app.
-              </p>
+            </div>
+            <div className="flex gap-2">
               <button
                 type="button"
                 onClick={downloadQrStandee}
-                className="mt-3 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold cursor-pointer"
+                className="flex-1 py-2.5 rounded-lg bg-[#00142F] hover:bg-[#0F294A] text-white text-xs font-semibold cursor-pointer"
               >
-                Download High-Res QR PNG
+                Download QR PNG
               </button>
-            </div>
-
-            <div>
-              <div className="text-xs font-semibold text-slate-700 mb-1.5">
-                Website Verification Badge (HTML Snippet):
-              </div>
-              <textarea
-                readOnly
-                rows={2}
-                value={badgeHtml}
-                className="w-full p-2.5 rounded-xl bg-slate-900 text-primary-300 font-mono text-[11px]"
-              />
               <button
                 type="button"
                 onClick={copyBadge}
-                className="mt-2 px-4 py-2 rounded-xl bg-primary-600 text-white text-xs font-semibold cursor-pointer"
+                className="flex-1 py-2.5 rounded-lg bg-[#DBEAFE] text-[#1E3A8A] text-xs font-semibold cursor-pointer"
               >
-                {copiedBadge ? "Copied HTML Badge!" : "Copy Website Badge"}
+                {copiedBadge ? "Copied HTML!" : "Copy Website Badge"}
               </button>
             </div>
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+export function MobileBottomActionBar({
+  phone,
+  whatsapp,
+  coachingName,
+  city,
+  directionsUrl,
+}: {
+  phone?: string;
+  whatsapp?: string;
+  coachingName: string;
+  city: string;
+  directionsUrl: string;
+}) {
+  const cleanWa = whatsapp ? whatsapp.replace(/\D/g, "") : "";
+  const waHref = cleanWa
+    ? `https://wa.me/${cleanWa.length === 10 ? `91${cleanWa}` : cleanWa}?text=${encodeURIComponent(
+        `Hi ${coachingName} (${city}), I found your listing on CoachingsNearMe.in and want fee & batch details.`
+      )}`
+    : null;
+
+  return (
+    <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-[#CBD5E1] px-4 py-2.5 flex items-center gap-2">
+      {phone ? (
+        <a
+          href={`tel:${phone}`}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#1D4ED8] text-white text-sm font-semibold"
+        >
+          <PhoneIcon className="w-4 h-4" />
+          <span>Call</span>
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("cnm:open-trust-modal", { detail: { mode: "report" } }))}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#1D4ED8] text-white text-sm font-semibold cursor-pointer"
+        >
+          <PhoneIcon className="w-4 h-4" />
+          <span>Request No.</span>
+        </button>
+      )}
+
+      {waHref ? (
+        <a
+          href={waHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold"
+        >
+          <ChatIcon className="w-4 h-4" />
+          <span>WhatsApp</span>
+        </a>
+      ) : (
+        <button
+          type="button"
+          onClick={() => window.dispatchEvent(new CustomEvent("cnm:open-trust-modal", { detail: { mode: "claim" } }))}
+          className="flex-1 inline-flex items-center justify-center gap-1.5 py-2.5 rounded-lg bg-[#15803D] text-white text-sm font-semibold cursor-pointer"
+        >
+          <ChatIcon className="w-4 h-4" />
+          <span>Inquiry</span>
+        </button>
+      )}
+
+      <a
+        href={directionsUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label="Get Directions"
+        className="w-11 h-11 rounded-lg border border-[#CBD5E1] bg-white text-[#00142F] flex items-center justify-center shrink-0"
+      >
+        <DirectionsIcon className="w-5 h-5" />
+      </a>
     </div>
   );
 }

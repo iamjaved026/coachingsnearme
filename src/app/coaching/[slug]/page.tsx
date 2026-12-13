@@ -3,11 +3,29 @@ import Link from "next/link";
 import { notFound, permanentRedirect } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import CoachingInteractiveActions from "@/components/coaching/CoachingInteractiveActions";
 import CoachingGallery from "@/components/coaching/CoachingGallery";
+import CoachingInteractiveActions, {
+  MobileBottomActionBar,
+} from "@/components/coaching/CoachingInteractiveActions";
+import {
+  CoachingCompareFloatingBar,
+  CoachingUtilityBar,
+  CompareInstituteSummary,
+  CompareItemButton,
+  ExpandableAboutText,
+  HeroGalleryButton,
+  OpenTrustActionButton,
+} from "@/components/coaching/CoachingHeroControls";
+import {
+  ChevronRightIcon,
+  DirectionsIcon,
+  PinIcon,
+  StarIcon,
+  VerifiedIcon,
+} from "@/components/coaching/CoachingProfileIcons";
 import { constructMetadata } from "@/config/seo";
 import { siteConfig } from "@/config/site";
-import { fetchCoachingProfile, fetchCoachingSeoStatus } from "@/lib/api";
+import { CoachingGalleryItem, fetchCoachingProfile, fetchCoachingSeoStatus } from "@/lib/api";
 
 export const revalidate = 60;
 
@@ -29,6 +47,10 @@ export async function generateMetadata({
   const finalSlug = coaching.canonicalSlug || coaching.slug || coaching.id;
   const canonical = `${siteConfig.url}/coaching/${finalSlug}`;
   const subjectsStr = coaching.subjects.slice(0, 4).join(", ");
+  const ogPrimaryImage =
+    coaching.bannerUrl ||
+    coaching.imageUrl ||
+    `${siteConfig.url}/coaching/${finalSlug}/opengraph-image`;
 
   return constructMetadata({
     title: `${coaching.name} in ${city} — Fees, Batches, Address & Reviews`,
@@ -37,7 +59,7 @@ export async function generateMetadata({
       `${coaching.name} in ${coaching.location}. Explore courses (${subjectsStr}), monthly fees, timings & student reviews on CoachingsNearMe.`,
     canonical,
     noIndex: Boolean(seoStatus?.seoNoindex),
-    image: `${siteConfig.url}/coaching/${finalSlug}/opengraph-image`,
+    image: ogPrimaryImage,
     keywords: [
       coaching.name,
       `${coaching.name} ${city}`,
@@ -46,6 +68,13 @@ export async function generateMetadata({
       ...coaching.subjects,
     ],
   });
+}
+
+function formatUpdatedMonth(iso?: string): string {
+  if (!iso) return "Updated 2026";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "Updated 2026";
+  return d.toLocaleDateString("en-IN", { month: "long", year: "numeric" });
 }
 
 export default async function CoachingDetailPage({
@@ -64,13 +93,16 @@ export default async function CoachingDetailPage({
     notFound();
   }
 
-  // Canonical SEO 308 Permanent Redirect from legacy UUID links (e.g. /coaching/coaching_xxx -> /coaching/seo-slug-xxx)
+  // Canonical SEO 308 Permanent Redirect from legacy UUID links
   if (coaching.canonicalSlug && slug !== coaching.canonicalSlug) {
     permanentRedirect(`/coaching/${coaching.canonicalSlug}`);
   }
 
   const cityName = coaching.city || coaching.location.split(",")[0]?.trim() || "India";
-  const citySlug = cityName.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  const citySlug = cityName
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "");
   const finalSlug = coaching.canonicalSlug || coaching.slug || coaching.id;
   const canonicalUrl = `${siteConfig.url}/coaching/${finalSlug}`;
   const deepLinkAppUrl = `coachingsnearme://coaching/${coaching.id}`;
@@ -81,17 +113,78 @@ export default async function CoachingDetailPage({
           `${coaching.name} ${coaching.location}`
         )}`;
 
-  const galleryImages = Array.from(
+  // Build unified deduplicated photo list (banner first, then gallery, keeping fallback OG clean)
+  const rawGallery: CoachingGalleryItem[] = coaching.gallery || [];
+  const mergedGalleryMap = new Map<string, CoachingGalleryItem>();
+  if (coaching.bannerUrl) {
+    mergedGalleryMap.set(coaching.bannerUrl, {
+      id: "hero-banner",
+      url: coaching.bannerUrl,
+      category: "banner",
+      caption: `${coaching.name} Campus in ${cityName}`,
+    });
+  }
+  for (const g of rawGallery) {
+    if (g.url && !mergedGalleryMap.has(g.url)) {
+      mergedGalleryMap.set(g.url, g);
+    }
+  }
+  if (coaching.logoUrl && !mergedGalleryMap.has(coaching.logoUrl)) {
+    mergedGalleryMap.set(coaching.logoUrl, {
+      id: "hero-logo",
+      url: coaching.logoUrl,
+      category: "logo",
+      caption: `${coaching.name} Official Logo`,
+    });
+  }
+  const galleryList = Array.from(mergedGalleryMap.values());
+  const heroCoverUrl = coaching.bannerUrl || coaching.imageUrl || galleryList[0]?.url;
+
+  const schemaImageUrls = Array.from(
     new Set(
       [
         coaching.bannerUrl,
         coaching.imageUrl,
         coaching.logoUrl,
-        ...(coaching.gallery || []).map((g) => g.url),
+        ...galleryList.map((g) => g.url),
         `${siteConfig.url}/coaching/${finalSlug}/opengraph-image`,
       ].filter((u): u is string => Boolean(u))
     )
   );
+
+  const feeLabel = coaching.monthlyFee
+    ? `₹${coaching.monthlyFee.toLocaleString("en-IN")}/month`
+    : "Fee on inquiry";
+  const primaryMode =
+    coaching.teachingModes && coaching.teachingModes.length > 0
+      ? coaching.teachingModes.join(" · ")
+      : "Offline Classroom";
+  const scheduleLabel = coaching.schedule || "Mon–Sat · Morning & Evening";
+  const updatedLabel = formatUpdatedMonth(coaching.updatedAt);
+
+  const compareSummary: CompareInstituteSummary = {
+    id: coaching.id,
+    slug: finalSlug,
+    name: coaching.name,
+    city: cityName,
+    feeLabel: coaching.monthlyFee
+      ? `₹${coaching.monthlyFee.toLocaleString("en-IN")}/mo`
+      : "On inquiry",
+    rating: coaching.rating.toFixed(1),
+    mode: primaryMode,
+  };
+
+  const nearbyCompareItems = (coaching.nearbyCoachings || []).map((n) => ({
+    item: n,
+    compare: {
+      id: n.id,
+      slug: n.canonicalSlug || n.slug || n.id,
+      name: n.name,
+      city: n.city || cityName,
+      feeLabel: n.monthlyFee ? `₹${n.monthlyFee.toLocaleString("en-IN")}/mo` : "Fee on inquiry",
+      rating: n.rating.toFixed(1),
+    } satisfies CompareInstituteSummary,
+  }));
 
   const jsonLd = {
     "@context": "https://schema.org",
@@ -102,7 +195,8 @@ export default async function CoachingDetailPage({
         name: coaching.name,
         description: coaching.description,
         url: canonicalUrl,
-        image: galleryImages,
+        ...(coaching.logoUrl ? { logo: coaching.logoUrl } : {}),
+        image: schemaImageUrls,
         telephone: coaching.phone || undefined,
         email: coaching.email || undefined,
         foundingDate: coaching.establishedYear ? String(coaching.establishedYear) : undefined,
@@ -116,9 +210,7 @@ export default async function CoachingDetailPage({
                 value: true,
               }))
             : undefined,
-        priceRange: coaching.monthlyFee
-          ? `₹${coaching.monthlyFee}/month`
-          : undefined,
+        priceRange: coaching.monthlyFee ? `₹${coaching.monthlyFee}/month` : undefined,
         address: {
           "@type": "PostalAddress",
           streetAddress: coaching.fullAddress || coaching.location,
@@ -167,7 +259,7 @@ export default async function CoachingDetailPage({
           { "@type": "ListItem", position: 4, name: coaching.name, item: canonicalUrl },
         ],
       },
-      ...((coaching.batches || []).slice(0, 10).map((batch) => ({
+      ...(coaching.batches || []).slice(0, 10).map((batch) => ({
         "@type": "Course",
         name: batch.name,
         description: [batch.course, batch.subject, batch.schedule, batch.time_range]
@@ -186,11 +278,23 @@ export default async function CoachingDetailPage({
               },
             }
           : {}),
-      }))),
+      })),
     ],
   };
 
   const initial = coaching.name.charAt(0).toUpperCase() || "C";
+  const allTopics = Array.from(
+    new Set([...(coaching.subjects || []), ...(coaching.examCategories || [])].filter(Boolean))
+  );
+  const scoreMetrics = [
+    { label: "Teaching Quality", score: coaching.teachingQuality },
+    { label: "Concept Clarity", score: coaching.conceptClarity },
+    { label: "Campus Infrastructure", score: coaching.infrastructure },
+    { label: "Fee Value for Money", score: coaching.valueForMoney },
+  ];
+
+  const nearbyPin1 = coaching.nearbyCoachings?.[0];
+  const nearbyPin2 = coaching.nearbyCoachings?.[1];
 
   return (
     <>
@@ -199,28 +303,29 @@ export default async function CoachingDetailPage({
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
       <Navbar />
-      <main className="min-h-screen pt-20 sm:pt-24 pb-20 bg-slate-50">
-        {/* Smart App Handoff Strip */}
-        <div className="bg-slate-900 text-white border-b border-white/10">
-          <div className="section-container py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 rounded bg-primary-600 text-[10px] font-bold uppercase">
+
+      <main className="font-cnm-body min-h-screen pt-16 sm:pt-[72px] pb-24 lg:pb-16 bg-[#F8FAFC] text-[#0B1C30]">
+        {/* Smart Android App Handoff Strip */}
+        <div className="bg-[#00142F] text-white border-b border-[#0F294A]">
+          <div className="max-w-7xl mx-auto px-4 lg:px-6 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="px-2 py-0.5 rounded bg-[#1D4ED8] text-[10px] font-bold uppercase tracking-wider shrink-0">
                 Android App
               </span>
-              <span className="text-slate-300">
+              <span className="text-[#D5E3FF] truncate">
                 Have CoachingsNearMe installed? Open {coaching.name} directly in your app.
               </span>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               <a
                 href={deepLinkAppUrl}
-                className="font-bold text-primary-300 hover:text-primary-200 underline whitespace-nowrap"
+                className="font-semibold text-[#B0C8F1] hover:text-white underline underline-offset-2 whitespace-nowrap"
               >
-                Open in Android App &rarr;
+                Open in App &rarr;
               </a>
               <Link
                 href="/early-access"
-                className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold whitespace-nowrap"
+                className="px-2.5 py-1 rounded bg-[#0F294A] hover:bg-[#1D4ED8] text-white font-semibold transition-colors whitespace-nowrap"
               >
                 Get Early Access
               </Link>
@@ -228,56 +333,65 @@ export default async function CoachingDetailPage({
           </div>
         </div>
 
-        <div className="section-container pt-6">
-          {/* Breadcrumbs */}
-          <nav className="flex items-center gap-2 text-xs text-slate-500 mb-5 overflow-x-auto whitespace-nowrap">
-            <Link href="/" className="hover:text-primary-600">
-              Home
-            </Link>
-            <span>/</span>
-            <Link href="/map" className="hover:text-primary-600">
-              Map Directory
-            </Link>
-            <span>/</span>
-            <Link href={`/coachings-in-${citySlug}`} className="hover:text-primary-600">
-              Coachings in {cityName}
-            </Link>
-            <span>/</span>
-            <span className="text-slate-900 font-semibold truncate">{coaching.name}</span>
-          </nav>
+        <div className="max-w-7xl mx-auto px-4 lg:px-6 py-5 lg:py-6 flex flex-col gap-5 lg:gap-6">
+          {/* Breadcrumb & Utility Action Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <nav aria-label="Breadcrumb" className="flex items-center gap-1 text-[13px] text-[#475569] min-w-0 flex-wrap">
+              <Link href="/" className="hidden sm:inline hover:text-[#00142F]">
+                Home
+              </Link>
+              <ChevronRightIcon className="hidden sm:inline w-3.5 h-3.5 text-[#64748B]" />
+              <Link href="/map" className="hidden sm:inline hover:text-[#00142F]">
+                Map Directory
+              </Link>
+              <ChevronRightIcon className="hidden sm:inline w-3.5 h-3.5 text-[#64748B]" />
+              <Link href={`/coachings-in-${citySlug}`} className="hover:text-[#00142F] whitespace-nowrap">
+                Coachings in {cityName}
+              </Link>
+              <ChevronRightIcon className="w-3.5 h-3.5 text-[#64748B] shrink-0" />
+              <span className="font-semibold text-[#00142F] truncate">{coaching.name}</span>
+            </nav>
 
-          {/* Hero Banner + Identity Header Card */}
-          <section className="rounded-3xl bg-white border border-slate-200 overflow-hidden shadow-sm mb-8">
-            <div className="relative h-48 sm:h-64 bg-gradient-to-br from-slate-900 via-primary-900 to-slate-800">
-              {(coaching.bannerUrl || coaching.imageUrl) && (
-                <img
-                  src={coaching.bannerUrl || coaching.imageUrl}
-                  alt={`${coaching.name} Campus`}
-                  className="w-full h-full object-cover opacity-85"
-                />
-              )}
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-slate-950/20 to-transparent" />
-              <div className="absolute top-4 left-4 flex flex-wrap gap-2">
-                {coaching.isVerified ? (
-                  <span className="px-3 py-1 rounded-full bg-emerald-500 text-white text-xs font-bold shadow">
-                    ✓ Field Verified Institute
-                  </span>
-                ) : (
-                  <span className="px-3 py-1 rounded-full bg-white/90 text-slate-800 text-xs font-bold shadow">
-                    Listed in Directory
-                  </span>
-                )}
-                <span className="px-3 py-1 rounded-full bg-amber-400 text-slate-950 text-xs font-bold shadow">
-                  ★ {coaching.rating.toFixed(1)} ({coaching.reviewCount} reviews)
-                </span>
-              </div>
-            </div>
+            <CoachingUtilityBar coaching={compareSummary} canonicalUrl={canonicalUrl} />
+          </div>
 
-            <div className="p-6 sm:p-8 flex flex-col md:flex-row md:items-end justify-between gap-6 -mt-12 relative z-10">
-              <div className="flex flex-col sm:flex-row sm:items-end gap-5">
-                {/* 1:1 Logo Card */}
-                <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-white p-1.5 border border-slate-200 shadow-lg flex-shrink-0">
-                  <div className="w-full h-full rounded-xl bg-slate-100 overflow-hidden flex items-center justify-center">
+          {/* Editorial Hero & Institute Identity Section (Single Semantic H1) */}
+          <section className="bg-white border border-[#CBD5E1] rounded-2xl p-4 sm:p-6 lg:p-8">
+            <div className="flex flex-col-reverse lg:grid lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+              {/* Left Identity Column */}
+              <div className="w-full lg:col-span-7 flex flex-col gap-4">
+                {/* Status & Rating Chips */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-[12px] font-semibold ${
+                      coaching.isVerified
+                        ? "bg-[#DCFCE7] text-[#14532D]"
+                        : "bg-[#DBEAFE] text-[#1E3A8A]"
+                    }`}
+                  >
+                    <VerifiedIcon className="w-3.5 h-3.5" />
+                    <span>{coaching.isVerified ? "Field Verified Institute" : "Listed in Directory"}</span>
+                  </span>
+
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-[#FEF3C7] text-[#78350F] text-[12px] font-semibold tabular-nums">
+                    <StarIcon className="w-3.5 h-3.5 text-[#D97706]" />
+                    <span>
+                      {coaching.rating.toFixed(1)} (
+                      {coaching.reviewCount > 0
+                        ? `${coaching.reviewCount} reviews`
+                        : "0 written reviews"}
+                      )
+                    </span>
+                  </span>
+
+                  <span className="inline-flex items-center px-2.5 py-1 rounded bg-[#F1F5F9] text-[#475569] text-[12px] font-semibold">
+                    {primaryMode}
+                  </span>
+                </div>
+
+                {/* Logo + Display Heading + Address */}
+                <div className="flex items-start gap-3.5 sm:gap-4">
+                  <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl border border-[#CBD5E1] bg-[#F1F5F9] overflow-hidden flex items-center justify-center shrink-0 mt-0.5">
                     {coaching.logoUrl ? (
                       <img
                         src={coaching.logoUrl}
@@ -285,204 +399,467 @@ export default async function CoachingDetailPage({
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <span className="font-display font-extrabold text-3xl text-primary-700">
-                        {initial}
-                      </span>
+                      <span className="font-cnm-display text-2xl text-[#00142F]">{initial}</span>
                     )}
+                  </div>
+
+                  <div className="min-w-0 flex-1 flex flex-col gap-1.5">
+                    <h1 className="font-cnm-display text-[28px] sm:text-[34px] lg:text-[36px] leading-[1.15] tracking-[-0.015em] text-[#00142F] text-balance">
+                      {coaching.name}
+                    </h1>
+                    <p className="font-cnm-body text-[14.5px] sm:text-[15.5px] text-[#475569] flex items-start gap-1.5">
+                      <PinIcon className="w-4 h-4 text-[#1D4ED8] shrink-0 mt-1" />
+                      <span>
+                        {coaching.fullAddress || coaching.location}
+                        {coaching.postalCode ? (
+                          <>
+                            {" "}
+                            — PIN{" "}
+                            <span className="font-cnm-mono text-[13px] font-medium text-[#00142F]">
+                              {coaching.postalCode}
+                            </span>
+                          </>
+                        ) : null}
+                      </span>
+                    </p>
                   </div>
                 </div>
 
-                <div>
-                  <h1 className="font-display font-bold text-2xl sm:text-3xl text-slate-900">
-                    {coaching.name}
-                  </h1>
-                  <p className="text-sm text-slate-600 mt-1">
-                    📍 {coaching.fullAddress || coaching.location}
-                    {coaching.postalCode ? ` — PIN ${coaching.postalCode}` : ""}
-                  </p>
-                  <div className="flex flex-wrap items-center gap-2 mt-3 text-xs">
-                    {coaching.monthlyFee && (
-                      <span className="px-3 py-1 rounded-lg bg-primary-50 border border-primary-200 text-primary-800 font-bold">
-                        Starting ₹{coaching.monthlyFee.toLocaleString("en-IN")}/month
-                      </span>
-                    )}
-                    {coaching.schedule && (
-                      <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
-                        🕒 {coaching.schedule}
-                      </span>
-                    )}
-                    {coaching.board && (
-                      <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
-                        🎓 {coaching.board}
-                      </span>
-                    )}
-                    {coaching.establishedYear && (
-                      <span className="px-3 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
-                        🏛 Est. {coaching.establishedYear}
-                      </span>
-                    )}
-                    {coaching.teachingModes && coaching.teachingModes.length > 0 && (
-                      <span className="px-3 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-semibold">
-                        {coaching.teachingModes.join(" · ")}
-                      </span>
-                    )}
+                {/* Quick Snapshot Strip */}
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#CBD5E1]">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-[#475569]">
+                      Starting Fee
+                    </span>
+                    <span className="text-[15px] font-semibold text-[#1D4ED8] tabular-nums">
+                      {feeLabel}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-[#475569]">
+                      Academic Focus
+                    </span>
+                    <span className="text-[15px] font-semibold text-[#00142F] truncate">
+                      {coaching.stream || coaching.subjects[0] || "Foundation"}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-[#475569]">
+                      Boards &amp; Exam
+                    </span>
+                    <span className="text-[15px] font-semibold text-[#00142F] truncate">
+                      {coaching.board || coaching.examCategories?.[0] || "Boards & Competitive"}
+                    </span>
+                  </div>
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-[#475569]">
+                      Schedule
+                    </span>
+                    <span className="text-[15px] font-semibold text-[#00142F] truncate">
+                      {coaching.schedule || "Mon–Sat"}
+                    </span>
                   </div>
                 </div>
               </div>
 
-              {/* Primary Contact Strip */}
-              <div className="flex flex-wrap gap-2.5">
-                {coaching.phone && (
-                  <a
-                    href={`tel:${coaching.phone}`}
-                    className="px-5 py-3 rounded-xl bg-primary-600 hover:bg-primary-700 text-white text-xs font-bold shadow-sm"
-                  >
-                    📞 Call Institute
-                  </a>
-                )}
-                {coaching.whatsapp && (
-                  <a
-                    href={`https://wa.me/${coaching.whatsapp.replace(/\D/g, "")}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm"
-                  >
-                    WhatsApp Inquiry
-                  </a>
-                )}
-                <a
-                  href={directionsUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="px-4 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold"
-                >
-                  Directions ↗
-                </a>
+              {/* Right Featured Cover Photo */}
+              <div className="w-full lg:col-span-5">
+                <div className="relative rounded-xl overflow-hidden border border-[#CBD5E1] bg-[#0F294A] aspect-[16/10]">
+                  {heroCoverUrl ? (
+                    <img
+                      src={heroCoverUrl}
+                      alt={`${coaching.name} campus in ${cityName}`}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <div className="w-full h-full flex flex-col items-center justify-center px-6 text-center bg-[#0F294A] text-[#D5E3FF]">
+                      <span className="font-cnm-display text-3xl text-white mb-1">{initial}</span>
+                      <span className="text-xs font-semibold uppercase tracking-wider text-[#B0C8F1]">
+                        {coaching.name} · {cityName}
+                      </span>
+                    </div>
+                  )}
+                  <HeroGalleryButton count={galleryList.length} />
+                </div>
               </div>
             </div>
           </section>
 
-          {/* 2-Column Content */}
-          <div className="grid lg:grid-cols-12 gap-8">
-            <div className="lg:col-span-8 space-y-6">
-              {/* Overview & Subjects */}
-              <section className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
-                <h2 className="font-display font-bold text-xl text-slate-900 mb-3">
-                  About {coaching.name}
-                </h2>
-                <p className="text-sm sm:text-base text-slate-600 leading-relaxed mb-6">
-                  {coaching.description ||
-                    `${coaching.name} offers structured classroom coaching in ${cityName} with focused mentor guidance, test prep, and doubt clearance.`}
-                </p>
+          {/* Horizontal Section Jump Navigation */}
+          <nav
+            aria-label="Institute sections"
+            className="flex items-center gap-2 overflow-x-auto pb-1 border-b border-[#CBD5E1]"
+          >
+            <a
+              href="#overview"
+              className="px-3 py-2 text-[13.5px] font-semibold text-[#1D4ED8] border-b-2 border-[#1D4ED8] whitespace-nowrap"
+            >
+              Overview
+            </a>
+            <a
+              href="#courses"
+              className="px-3 py-2 text-[13.5px] font-semibold text-[#475569] hover:text-[#00142F] whitespace-nowrap"
+            >
+              Courses &amp; Subjects
+            </a>
+            <a
+              href="#batches"
+              className="px-3 py-2 text-[13.5px] font-semibold text-[#475569] hover:text-[#00142F] whitespace-nowrap"
+            >
+              Batches &amp; Fees
+            </a>
+            {galleryList.length > 0 && (
+              <a
+                href="#gallery"
+                className="px-3 py-2 text-[13.5px] font-semibold text-[#475569] hover:text-[#00142F] whitespace-nowrap"
+              >
+                Gallery ({galleryList.length})
+              </a>
+            )}
+            <a
+              href="#facilities"
+              className="px-3 py-2 text-[13.5px] font-semibold text-[#475569] hover:text-[#00142F] whitespace-nowrap"
+            >
+              Facilities
+            </a>
+            <a
+              href="#reviews"
+              className="px-3 py-2 text-[13.5px] font-semibold text-[#475569] hover:text-[#00142F] whitespace-nowrap"
+            >
+              Community Score
+            </a>
+            <a
+              href="#location"
+              className="px-3 py-2 text-[13.5px] font-semibold text-[#475569] hover:text-[#00142F] whitespace-nowrap"
+            >
+              Location
+            </a>
+            {nearbyCompareItems.length > 0 && (
+              <a
+                href="#nearby"
+                className="px-3 py-2 text-[13.5px] font-semibold text-[#475569] hover:text-[#00142F] whitespace-nowrap"
+              >
+                Nearby ({nearbyCompareItems.length})
+              </a>
+            )}
+          </nav>
 
-                <h3 className="text-xs font-bold uppercase tracking-wider text-slate-500 mb-3">
-                  Subjects &amp; Exam Focus
-                </h3>
-                <div className="flex flex-wrap gap-2">
-                  {[...coaching.subjects, ...(coaching.examCategories || [])]
-                    .filter((v, i, a) => a.indexOf(v) === i)
-                    .map((tag) => (
-                      <span
-                        key={tag}
-                        className="px-3.5 py-1.5 rounded-xl bg-slate-100 border border-slate-200 text-xs font-semibold text-slate-800"
-                      >
-                        {tag}
-                      </span>
-                    ))}
+          {/* 12-Column Editorial Split: 8-col Main Narrative + 4-col Sticky Action Rail */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+            <div className="lg:col-span-8 flex flex-col gap-6">
+              {/* 1. About Institute */}
+              <section
+                id="overview"
+                className="bg-white border border-[#CBD5E1] rounded-xl p-4 sm:p-6 flex flex-col gap-3.5"
+              >
+                <header className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-cnm-display text-[20px] sm:text-[22px] text-[#00142F]">
+                    About {coaching.name}
+                  </h2>
+                  {coaching.teacherName && (
+                    <span className="text-[12px] font-semibold text-[#475569]">
+                      Lead Faculty: {coaching.teacherName}
+                    </span>
+                  )}
+                </header>
+
+                <ExpandableAboutText
+                  text={coaching.description}
+                  fallback={`${coaching.name} offers structured classroom coaching in ${cityName} with concept-first instruction, regular practice tests, and dedicated faculty guidance.`}
+                />
+              </section>
+
+              {/* 2. Courses, Subjects & Academic Focus */}
+              <section
+                id="courses"
+                className="bg-white border border-[#CBD5E1] rounded-xl p-4 sm:p-6 flex flex-col gap-4"
+              >
+                <header className="flex flex-col gap-1">
+                  <h2 className="font-cnm-display text-[20px] sm:text-[22px] text-[#00142F]">
+                    Courses, Subjects &amp; Academic Focus
+                  </h2>
+                  <p className="text-[13.5px] text-[#475569]">
+                    Structured academic programs and exam tracks listed for {cityName}.
+                  </p>
+                </header>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-3.5 border-t border-[#CBD5E1]">
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#475569]">
+                      Subjects Offered
+                    </span>
+                    <ul className="flex flex-col gap-1.5 text-[14px] text-[#0B1C30]">
+                      {(coaching.subjects.length > 0 ? coaching.subjects : ["General Coaching"])
+                        .slice(0, 8)
+                        .map((subj) => (
+                          <li key={subj} className="flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#1D4ED8] shrink-0" />
+                            <span>{subj}</span>
+                          </li>
+                        ))}
+                    </ul>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#475569]">
+                      Boards &amp; Exam Focus
+                    </span>
+                    <ul className="flex flex-col gap-1.5 text-[14px] text-[#0B1C30]">
+                      {[
+                        ...(coaching.board ? [coaching.board] : []),
+                        ...(coaching.examCategories || []),
+                      ]
+                        .filter((v, i, a) => Boolean(v) && a.indexOf(v) === i)
+                        .slice(0, 6)
+                        .map((b) => (
+                          <li key={b} className="flex items-center gap-2">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#00142F] shrink-0" />
+                            <span>{b}</span>
+                          </li>
+                        ))}
+                      {!coaching.board && (!coaching.examCategories || coaching.examCategories.length === 0) && (
+                        <li className="flex items-center gap-2 text-[#475569]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#64748B] shrink-0" />
+                          <span>School &amp; Competitive Track</span>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    <span className="text-[11.5px] font-semibold uppercase tracking-wider text-[#475569]">
+                      Mode &amp; Medium
+                    </span>
+                    <ul className="flex flex-col gap-1.5 text-[14px] text-[#0B1C30]">
+                      <li className="flex items-center gap-2">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] shrink-0" />
+                        <span>{primaryMode}</span>
+                      </li>
+                      {coaching.establishedYear && (
+                        <li className="flex items-center gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] shrink-0" />
+                          <span>Est. {coaching.establishedYear}</span>
+                        </li>
+                      )}
+                      {coaching.languages && coaching.languages.length > 0 && (
+                        <li className="flex items-center gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] shrink-0" />
+                          <span>Medium: {coaching.languages.join(", ")}</span>
+                        </li>
+                      )}
+                      {allTopics.length > 0 && (
+                        <li className="flex items-center gap-2">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#15803D] shrink-0" />
+                          <span>{coaching.stream || "Structured Classroom"}</span>
+                        </li>
+                      )}
+                    </ul>
+                  </div>
                 </div>
               </section>
 
-              {/* Batches & Fee Table */}
-              <section className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-display font-bold text-xl text-slate-900">
-                    Batches &amp; Fee Structure
-                  </h2>
-                  <span className="text-xs font-semibold text-slate-500">
-                    {coaching.batches?.length || 1} Active Schedule(s)
+              {/* 3. Batches & Fee Structure */}
+              <section
+                id="batches"
+                className="bg-white border border-[#CBD5E1] rounded-xl p-4 sm:p-6 flex flex-col gap-4"
+              >
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-cnm-display text-[20px] sm:text-[22px] text-[#00142F]">
+                      Batches &amp; Fee Structure
+                    </h2>
+                    <p className="text-[13.5px] text-[#475569]">
+                      Transparent batch schedules and estimated monthly fee.
+                    </p>
+                  </div>
+                  <span className="inline-flex items-center px-2.5 py-1 rounded bg-[#F1F5F9] text-[#0B1C30] border border-[#CBD5E1] text-[12px] font-semibold tabular-nums">
+                    {coaching.batches?.length || 1} Active{" "}
+                    {(coaching.batches?.length || 1) === 1 ? "Schedule" : "Schedules"}
                   </span>
+                </header>
+
+                {/* Desktop Table View */}
+                <div className="hidden sm:block w-full border border-[#CBD5E1] rounded-lg overflow-hidden">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="bg-[#F1F5F9] border-b border-[#CBD5E1] text-[11.5px] font-semibold uppercase tracking-wider text-[#475569]">
+                      <tr>
+                        <th scope="col" className="px-4 py-3">
+                          Batch &amp; Focus
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Schedule
+                        </th>
+                        <th scope="col" className="px-4 py-3">
+                          Lead Faculty
+                        </th>
+                        <th scope="col" className="px-4 py-3 text-right">
+                          Avg. Fee
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#CBD5E1] text-[14px]">
+                      {coaching.batches && coaching.batches.length > 0 ? (
+                        coaching.batches.map((b) => (
+                          <tr key={b.id} className="hover:bg-[#F8FAFC] transition-colors">
+                            <td className="px-4 py-3.5">
+                              <div className="font-semibold text-[#00142F]">{b.name}</div>
+                              <div className="text-[12.5px] text-[#475569]">
+                                {[b.subject || "General", b.mode || "Offline"].join(" · ")}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5">
+                              <div className="text-[#0B1C30]">{b.schedule || "Mon–Sat"}</div>
+                              <div className="text-[12px] text-[#475569]">
+                                {b.time_range || "Morning / Evening"}
+                              </div>
+                            </td>
+                            <td className="px-4 py-3.5 text-[#0B1C30]">
+                              {b.teacher || coaching.teacherName || "Faculty Team"}
+                            </td>
+                            <td className="px-4 py-3.5 text-right">
+                              <span className="font-semibold text-[#1D4ED8] tabular-nums">
+                                {b.fee
+                                  ? `₹${Number(b.fee).toLocaleString("en-IN")}/mo`
+                                  : feeLabel}
+                              </span>
+                              {b.seats_left != null && (
+                                <div className="text-[11px] font-semibold text-[#B45309] mt-0.5">
+                                  {b.seats_left} seats left
+                                </div>
+                              )}
+                            </td>
+                          </tr>
+                        ))
+                      ) : (
+                        <tr className="hover:bg-[#F8FAFC]">
+                          <td className="px-4 py-3.5">
+                            <div className="font-semibold text-[#00142F]">
+                              {coaching.stream || "Foundation"} &amp; Classroom Batches
+                            </div>
+                            <div className="text-[12.5px] text-[#475569]">
+                              {primaryMode}
+                            </div>
+                          </td>
+                          <td className="px-4 py-3.5">
+                            <div className="text-[#0B1C30]">{scheduleLabel}</div>
+                            <div className="text-[12px] text-[#475569]">Contact for slots</div>
+                          </td>
+                          <td className="px-4 py-3.5 text-[#0B1C30]">
+                            {coaching.teacherName || "Faculty Team"}
+                          </td>
+                          <td className="px-4 py-3.5 text-right font-semibold text-[#1D4ED8] tabular-nums">
+                            {coaching.monthlyFee
+                              ? `₹${coaching.monthlyFee.toLocaleString("en-IN")}/mo avg`
+                              : "Fee on inquiry"}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
                 </div>
 
-                {coaching.batches && coaching.batches.length > 0 ? (
-                  <div className="space-y-3">
-                    {coaching.batches.map((b) => (
+                {/* Mobile Stacked Batch Cards */}
+                <div className="flex flex-col gap-2.5 sm:hidden">
+                  {coaching.batches && coaching.batches.length > 0 ? (
+                    coaching.batches.map((b) => (
                       <div
                         key={b.id}
-                        className="p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                        className="rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] p-3.5 flex flex-col gap-1.5"
                       >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <h3 className="font-semibold text-[14.5px] text-[#00142F]">{b.name}</h3>
+                            <span className="text-[12.5px] text-[#475569]">
+                              Faculty: {b.teacher || coaching.teacherName || "Faculty Team"}
+                            </span>
+                          </div>
+                          <span className="text-[13px] font-semibold text-[#1D4ED8] tabular-nums shrink-0">
+                            {b.fee ? `₹${Number(b.fee).toLocaleString("en-IN")}/mo` : feeLabel}
+                          </span>
+                        </div>
+                        <div className="pt-1.5 border-t border-[#CBD5E1] text-[12px] text-[#475569] flex items-center justify-between">
+                          <span>
+                            {b.schedule || "Mon–Sat"} · {b.time_range || b.mode || "Offline"}
+                          </span>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] p-3.5 flex flex-col gap-1.5">
+                      <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="font-display font-bold text-base text-slate-900">
-                            {b.name}
-                          </div>
-                          <div className="text-xs text-slate-600 mt-0.5">
-                            {b.subject || "General"} &bull; {b.schedule || "Mon–Sat"} &bull;{" "}
-                            {b.time_range || "Morning / Evening"} &bull; {b.mode || "Offline"}
-                          </div>
+                          <h3 className="font-semibold text-[14.5px] text-[#00142F]">
+                            {coaching.stream || "Foundation"} &amp; Classroom Batches
+                          </h3>
+                          <span className="text-[12.5px] text-[#475569]">
+                            Faculty: {coaching.teacherName || "Faculty Team"}
+                          </span>
                         </div>
-                        <div className="flex items-center gap-3">
-                          {b.fee ? (
-                            <span className="font-bold text-sm text-primary-700">
-                              ₹{Number(b.fee).toLocaleString("en-IN")}/mo
-                            </span>
-                          ) : null}
-                          {b.seats_left != null && (
-                            <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[11px] font-semibold text-amber-800">
-                              {b.seats_left} seats left
-                            </span>
-                          )}
-                        </div>
+                        <span className="text-[13px] font-semibold text-[#1D4ED8] tabular-nums shrink-0">
+                          {coaching.monthlyFee
+                            ? `₹${coaching.monthlyFee.toLocaleString("en-IN")}/mo avg`
+                            : "On inquiry"}
+                        </span>
                       </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div>
-                      <div className="font-semibold text-sm text-slate-900">
-                        {coaching.stream || "Foundation"} &amp; Classroom Batches
-                      </div>
-                      <div className="text-xs text-slate-600 mt-0.5">
-                        Timing: {coaching.schedule || "Mon–Sat"} &bull; Lead Faculty:{" "}
-                        {coaching.teacherName || "Faculty Team"}
+                      <div className="pt-1.5 border-t border-[#CBD5E1] text-[12px] text-[#475569]">
+                        {scheduleLabel} · {primaryMode}
                       </div>
                     </div>
-                    <div className="font-bold text-sm text-primary-700">
-                      ₹{(coaching.monthlyFee || 2500).toLocaleString("en-IN")}/mo avg
-                    </div>
-                  </div>
-                )}
+                  )}
+                </div>
+
+                <p className="text-[12px] text-[#475569]">
+                  {coaching.monthlyFee
+                    ? `Note: Indicative starting fee is ₹${coaching.monthlyFee.toLocaleString("en-IN")}/month. Contact the institute directly to confirm exact batch slots.`
+                    : "Note: Exact monthly fee varies by class & batch. Call or message the institute directly for current fee structure."}
+                </p>
               </section>
 
-              <CoachingGallery
-                coachingName={coaching.name}
-                items={coaching.gallery || []}
-              />
+              {/* 4. Campus & Classroom Gallery */}
+              <CoachingGallery coachingName={coaching.name} items={galleryList} />
 
-              {((coaching.amenities && coaching.amenities.length > 0) ||
-                (coaching.languages && coaching.languages.length > 0) ||
-                coaching.landmark) && (
-                <section className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
-                  <h2 className="font-display font-bold text-xl text-slate-900 mb-4">
-                    Campus Facilities &amp; Study Environment
-                  </h2>
-                  <div className="space-y-3">
+              {/* 5. Campus & Facilities (Honest Empty State Supported) */}
+              <section
+                id="facilities"
+                className="bg-white border border-[#CBD5E1] rounded-xl p-4 sm:p-6 flex flex-col gap-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-col gap-1 max-w-xl">
+                    <h2 className="font-cnm-display text-[20px] sm:text-[22px] text-[#00142F]">
+                      Campus &amp; Facilities
+                    </h2>
+                    {!(
+                      (coaching.amenities && coaching.amenities.length > 0) ||
+                      coaching.landmark ||
+                      (coaching.languages && coaching.languages.length > 0)
+                    ) && (
+                      <p className="text-[13.5px] text-[#475569]">
+                        Facility details (seating, library, drinking water, Wi-Fi, or parking) have not been listed by this institute yet.
+                      </p>
+                    )}
+                  </div>
+
+                  <OpenTrustActionButton
+                    mode="report"
+                    label="Suggest facility details"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CBD5E1] text-[#00142F] hover:bg-[#F1F5F9] text-[12px] font-semibold transition-colors cursor-pointer"
+                  />
+                </div>
+
+                {(coaching.landmark || (coaching.amenities && coaching.amenities.length > 0)) && (
+                  <div className="space-y-3 pt-2 border-t border-[#CBD5E1]">
                     {coaching.landmark && (
-                      <p className="text-xs text-slate-600">
-                        <span className="font-bold text-slate-800">Nearest Landmark:</span>{" "}
+                      <p className="text-[13.5px] text-[#475569]">
+                        <span className="font-semibold text-[#00142F]">Nearest Landmark:</span>{" "}
                         {coaching.landmark}
                       </p>
                     )}
-                    {coaching.languages && coaching.languages.length > 0 && (
-                      <p className="text-xs text-slate-600">
-                        <span className="font-bold text-slate-800">Medium of Instruction:</span>{" "}
-                        {coaching.languages.join(", ")}
-                      </p>
-                    )}
                     {coaching.amenities && coaching.amenities.length > 0 && (
-                      <div className="flex flex-wrap gap-2 pt-1">
+                      <div className="flex flex-wrap gap-2">
                         {coaching.amenities.map((am) => (
                           <span
                             key={am}
-                            className="px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-xs font-semibold text-emerald-900"
+                            className="px-3 py-1 rounded bg-[#DCFCE7] text-[#14532D] text-[12px] font-semibold"
                           >
                             ✓ {am}
                           </span>
@@ -490,114 +867,286 @@ export default async function CoachingDetailPage({
                       </div>
                     )}
                   </div>
-                </section>
-              )}
-
-              {/* Academic & Facility Scorecard */}
-              <section className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs">
-                <h2 className="font-display font-bold text-xl text-slate-900 mb-4">
-                  Community Score Breakdown
-                </h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  {[
-                    { label: "Teaching Quality", score: coaching.teachingQuality },
-                    { label: "Concept Clarity", score: coaching.conceptClarity },
-                    { label: "Campus Infrastructure", score: coaching.infrastructure },
-                    { label: "Fee Value for Money", score: coaching.valueForMoney },
-                  ].map((m) => (
-                    <div key={m.label} className="p-4 rounded-2xl bg-slate-50 border border-slate-100">
-                      <div className="flex items-center justify-between text-xs font-semibold text-slate-700 mb-2">
-                        <span>{m.label}</span>
-                        <span className="text-slate-900 font-bold">{m.score.toFixed(1)} / 5</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-slate-200 overflow-hidden">
-                        <div
-                          className="h-full bg-primary-600 rounded-full"
-                          style={{ width: `${Math.min(100, (m.score / 5) * 100)}%` }}
-                        />
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                )}
               </section>
-            </div>
 
-            {/* Right Sticky Trust & Location Column */}
-            <aside className="lg:col-span-4 space-y-6">
-              <div className="rounded-3xl bg-white border border-slate-200 p-6 shadow-xs space-y-5 sticky top-24">
-                <div>
-                  <h3 className="font-display font-bold text-base text-slate-900 mb-2">
-                    Campus &amp; Neighborhood Map
-                  </h3>
-                  <p className="text-xs text-slate-600 leading-relaxed">
-                    {coaching.fullAddress || coaching.location}
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-2">
+              {/* 6. Reviews & Community Score */}
+              <section
+                id="reviews"
+                className="bg-white border border-[#CBD5E1] rounded-xl p-4 sm:p-6 flex flex-col gap-5"
+              >
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-cnm-display text-[20px] sm:text-[22px] text-[#00142F]">
+                      Reviews &amp; Community Score
+                    </h2>
+                    <p className="text-[13.5px] text-[#475569]">
+                      Category breakdown from student and parent feedback.
+                    </p>
+                  </div>
+                  <OpenTrustActionButton
+                    mode="review"
+                    label="Write a Review"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#1D4ED8] hover:bg-[#0F294A] text-white text-[13px] font-semibold transition-colors cursor-pointer"
+                  />
+                </header>
+
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center pt-3 border-t border-[#CBD5E1]">
+                  <div className="md:col-span-4 flex flex-col items-start gap-1">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="font-cnm-display text-[36px] leading-none text-[#00142F] tabular-nums">
+                        {coaching.rating.toFixed(1)}
+                      </span>
+                      <span className="text-sm text-[#475569]">/ 5</span>
+                    </div>
+                    <div className="flex items-center gap-0.5 text-[#D97706] my-1">
+                      {[1, 2, 3, 4, 5].map((starIdx) => (
+                        <StarIcon
+                          key={starIdx}
+                          className={`w-5 h-5 ${
+                            starIdx <= Math.round(coaching.rating)
+                              ? "text-[#D97706]"
+                              : "text-[#CBD5E1]"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-[12px] font-semibold text-[#475569]">
+                      {coaching.reviewCount > 0
+                        ? `Based on ${coaching.reviewCount} ratings`
+                        : "0 written student reviews yet"}
+                    </span>
+                  </div>
+
+                  <div className="md:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    {scoreMetrics.map((m) => (
+                      <div key={m.label} className="flex flex-col gap-1.5">
+                        <div className="flex items-center justify-between text-[12.5px] font-semibold">
+                          <span className="text-[#0B1C30]">{m.label}</span>
+                          <span className="text-[#00142F] tabular-nums">{m.score.toFixed(1)} / 5</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-[#F1F5F9] overflow-hidden">
+                          <div
+                            className="h-full bg-[#1D4ED8] rounded-full"
+                            style={{ width: `${Math.min(100, (m.score / 5) * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {coaching.reviewCount === 0 && (
+                  <div className="rounded-lg bg-[#F1F5F9] border border-[#CBD5E1] p-3.5 text-[13px] text-[#475569]">
+                    No written student reviews have been published yet. Be the first student or parent to share verified feedback.
+                  </div>
+                )}
+              </section>
+
+              {/* 7. Location & Directions */}
+              <section
+                id="location"
+                className="bg-white border border-[#CBD5E1] rounded-xl p-4 sm:p-6 flex flex-col gap-4"
+              >
+                <header className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="font-cnm-display text-[20px] sm:text-[22px] text-[#00142F]">
+                      Location &amp; Directions
+                    </h2>
+                    <p className="text-[13.5px] text-[#475569]">
+                      {coaching.fullAddress || coaching.location}
+                      {coaching.postalCode ? (
+                        <>
+                          {" "}
+                          — PIN{" "}
+                          <span className="font-cnm-mono text-[12.5px] font-medium text-[#00142F]">
+                            {coaching.postalCode}
+                          </span>
+                        </>
+                      ) : null}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
                     <Link
                       href={
                         coaching.postalCode
                           ? `/map?pincode=${coaching.postalCode}`
                           : `/map?city=${encodeURIComponent(cityName)}`
                       }
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs font-semibold"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-[#CBD5E1] bg-white hover:bg-[#F1F5F9] text-[#00142F] text-[12.5px] font-semibold transition-colors"
                     >
-                      📍 View Nearby on Pincode Map &rarr;
+                      <PinIcon className="w-3.5 h-3.5 text-[#1D4ED8]" />
+                      <span>Pincode Map</span>
                     </Link>
+                    <a
+                      href={directionsUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#00142F] hover:bg-[#0F294A] text-white text-[12.5px] font-semibold transition-colors"
+                    >
+                      <DirectionsIcon className="w-3.5 h-3.5" />
+                      <span>Get Directions</span>
+                    </a>
                   </div>
-                </div>
+                </header>
 
-                <CoachingInteractiveActions
-                  coachingId={coaching.id}
-                  coachingName={coaching.name}
-                  canonicalUrl={canonicalUrl}
-                  isVerified={coaching.isVerified}
-                  city={cityName}
-                />
-              </div>
+                {/* Crisp Editorial Neighborhood Map Schematic */}
+                <div className="relative rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] h-56 sm:h-64 overflow-hidden">
+                  <svg
+                    viewBox="0 0 800 260"
+                    className="w-full h-full"
+                    role="img"
+                    aria-label={`Neighborhood map preview for ${coaching.name} in ${cityName}`}
+                  >
+                    <rect width="800" height="260" fill="#F1F5F9" />
+                    <path d="M0 95 L800 115" stroke="#CBD5E1" strokeWidth="8" fill="none" />
+                    <path d="M0 192 L800 176" stroke="#E2E8F0" strokeWidth="5" fill="none" />
+                    <path d="M220 0 L245 260" stroke="#CBD5E1" strokeWidth="6" fill="none" />
+                    <path d="M540 0 L515 260" stroke="#E2E8F0" strokeWidth="5" fill="none" />
+                    <rect
+                      x="58"
+                      y="122"
+                      width="124"
+                      height="52"
+                      rx="8"
+                      fill="#DBEAFE"
+                      stroke="#93C5FD"
+                      strokeWidth="1.5"
+                    />
+                    <text
+                      x="120"
+                      y="152"
+                      textAnchor="middle"
+                      fill="#1E3A8A"
+                      fontSize="11"
+                      fontWeight="600"
+                    >
+                      {cityName.slice(0, 18)}
+                    </text>
+
+                    {nearbyPin1 && (
+                      <>
+                        <circle cx="510" cy="108" r="6" fill="#64748B" />
+                        <text x="510" y="94" textAnchor="middle" fill="#475569" fontSize="10">
+                          {nearbyPin1.name.slice(0, 22)} ({nearbyPin1.distanceKm} km)
+                        </text>
+                      </>
+                    )}
+                    {nearbyPin2 && (
+                      <>
+                        <circle cx="645" cy="148" r="6" fill="#64748B" />
+                        <text x="645" y="168" textAnchor="middle" fill="#475569" fontSize="10">
+                          {nearbyPin2.name.slice(0, 22)} ({nearbyPin2.distanceKm} km)
+                        </text>
+                      </>
+                    )}
+
+                    <circle cx="340" cy="105" r="18" fill="#DBEAFE" />
+                    <circle cx="340" cy="105" r="9" fill="#1D4ED8" stroke="#FFFFFF" strokeWidth="2.5" />
+                    <rect x="236" y="52" width="208" height="28" rx="6" fill="#0F294A" />
+                    <text
+                      x="340"
+                      y="70"
+                      textAnchor="middle"
+                      fill="#FFFFFF"
+                      fontSize="11.5"
+                      fontWeight="600"
+                    >
+                      {coaching.name.slice(0, 28)}
+                    </text>
+                  </svg>
+                </div>
+              </section>
+            </div>
+
+            {/* Right Sticky Quick-Action & Trust Rail */}
+            <aside className="lg:col-span-4 lg:sticky lg:top-24">
+              <CoachingInteractiveActions
+                coachingId={coaching.id}
+                coachingName={coaching.name}
+                canonicalUrl={canonicalUrl}
+                isVerified={coaching.isVerified}
+                city={cityName}
+                phone={coaching.phone}
+                whatsapp={coaching.whatsapp}
+                directionsUrl={directionsUrl}
+                feeLabel={feeLabel}
+                modeLabel={primaryMode}
+                scheduleLabel={coaching.schedule || "Mon–Sat"}
+                updatedLabel={updatedLabel}
+              />
             </aside>
           </div>
 
-          {/* Nearby Coachings Internal Backlinks */}
-          {coaching.nearbyCoachings && coaching.nearbyCoachings.length > 0 && (
-            <section className="mt-12">
-              <div className="flex items-center justify-between mb-5">
-                <h2 className="font-display font-bold text-2xl text-slate-900">
-                  Coachings Near {cityName} (Within 35 km)
-                </h2>
+          {/* Nearby Coaching Institutes */}
+          {nearbyCompareItems.length > 0 && (
+            <section id="nearby" className="pt-6 border-t border-[#CBD5E1] flex flex-col gap-4">
+              <header className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="font-cnm-display text-[22px] sm:text-[24px] text-[#00142F]">
+                    Coachings Near {cityName} (Within 35 km)
+                  </h2>
+                  <p className="text-[13.5px] text-[#475569]">
+                    Compare fees, distance, and community scores nearby.
+                  </p>
+                </div>
                 <Link
                   href={`/coachings-in-${citySlug}`}
-                  className="text-sm font-semibold text-primary-600 hover:underline"
+                  className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-[#1D4ED8] hover:text-[#0F294A]"
                 >
-                  View all in {cityName} &rarr;
+                  <span>View all in {cityName}</span>
+                  <span>&rarr;</span>
                 </Link>
-              </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {coaching.nearbyCoachings.map((near) => (
-                  <Link
+              </header>
+
+              <div className="flex gap-3 overflow-x-auto pb-2 snap-x sm:grid sm:grid-cols-2 lg:grid-cols-4 sm:overflow-visible sm:pb-0">
+                {nearbyCompareItems.map(({ item: near, compare }) => (
+                  <article
                     key={near.id}
-                    href={`/coaching/${encodeURIComponent(near.slug || near.id)}`}
-                    className="rounded-2xl bg-white border border-slate-200 p-5 hover:border-primary-300 hover:shadow-md transition-all"
+                    className="snap-start shrink-0 w-64 sm:w-auto bg-white border border-[#CBD5E1] hover:border-[#1D4ED8] rounded-xl p-4 flex flex-col justify-between gap-3.5 transition-colors"
                   >
-                    <div className="flex items-center justify-between mb-2">
-                      <span className="text-xs font-bold text-amber-600">
-                        ★ {near.rating.toFixed(1)}
+                    <Link
+                      href={`/coaching/${encodeURIComponent(near.canonicalSlug || near.slug || near.id)}`}
+                      className="flex flex-col gap-1 group"
+                    >
+                      <div className="flex items-center justify-between gap-2 text-[12px]">
+                        <span className="inline-flex items-center gap-1 font-semibold text-[#B45309] tabular-nums">
+                          <StarIcon className="w-3.5 h-3.5 text-[#D97706]" />
+                          {near.rating.toFixed(1)}
+                        </span>
+                        <span className="text-[11px] font-medium text-[#475569] tabular-nums">
+                          {near.distanceKm} km away
+                        </span>
+                      </div>
+                      <h3 className="font-semibold text-[15px] text-[#00142F] group-hover:text-[#1D4ED8] line-clamp-1">
+                        {near.name}
+                      </h3>
+                      <p className="text-[13px] text-[#475569] line-clamp-1">{near.location}</p>
+                    </Link>
+
+                    <div className="pt-2.5 border-t border-[#CBD5E1] flex items-center justify-between gap-2">
+                      <span className="text-[13.5px] font-semibold text-[#1D4ED8] tabular-nums">
+                        {compare.feeLabel}
                       </span>
-                      <span className="text-[11px] text-slate-500">{near.distanceKm} km away</span>
+                      <CompareItemButton item={compare} />
                     </div>
-                    <h3 className="font-display font-bold text-base text-slate-900 truncate">
-                      {near.name}
-                    </h3>
-                    <p className="text-xs text-slate-500 truncate mt-1">{near.location}</p>
-                    <div className="mt-3 text-xs font-semibold text-primary-700">
-                      {near.monthlyFee ? `₹${near.monthlyFee.toLocaleString("en-IN")}/mo` : "Fee on inquiry"}
-                    </div>
-                  </Link>
+                  </article>
                 ))}
               </div>
             </section>
           )}
         </div>
       </main>
+
+      <CoachingCompareFloatingBar />
+      <MobileBottomActionBar
+        phone={coaching.phone}
+        whatsapp={coaching.whatsapp}
+        coachingName={coaching.name}
+        city={cityName}
+        directionsUrl={directionsUrl}
+      />
+
       <Footer />
     </>
   );

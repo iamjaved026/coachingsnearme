@@ -51,6 +51,18 @@
 }
 
 @layer utilities {
+  .font-cnm-display {
+    font-family: var(--font-cnm-display), var(--font-display), sans-serif;
+  }
+
+  .font-cnm-body {
+    font-family: var(--font-cnm-body), var(--font-sans), sans-serif;
+  }
+
+  .font-cnm-mono {
+    font-family: var(--font-cnm-mono), ui-monospace, SFMono-Regular, monospace;
+  }
+
   .text-gradient {
     background: linear-gradient(135deg, var(--color-primary-600) 0%, var(--color-primary-400) 100%);
     -webkit-background-clip: text;

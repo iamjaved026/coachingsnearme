@@ -1,11 +1,21 @@
 import type { NextConfig } from "next";
 
+const apiBaseUrl = (
+  process.env.API_BASE_URL ||
+  process.env.NEXT_PUBLIC_API_URL ||
+  "https://api.coachingsnearme.in"
+).replace(/\/+$/, "");
+
 const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
   async rewrites() {
     return [
+      {
+        source: "/media/coachings/:coachingSlug/:fileSlug",
+        destination: `${apiBaseUrl}/v1/media/coachings/:coachingSlug/:fileSlug`,
+      },
       {
         source: "/coachings-in-:city",
         destination: "/city/:city",

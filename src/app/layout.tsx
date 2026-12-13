@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, Outfit } from "next/font/google";
+import { Alatsi, Instrument_Sans, Inter, Outfit, Red_Hat_Mono } from "next/font/google";
 import "./globals.css";
 
 const inter = Inter({
@@ -11,6 +11,27 @@ const inter = Inter({
 const outfit = Outfit({
   subsets: ["latin"],
   variable: "--font-display",
+  display: "swap",
+});
+
+const alatsi = Alatsi({
+  weight: "400",
+  subsets: ["latin"],
+  variable: "--font-cnm-display",
+  display: "swap",
+});
+
+const instrumentSans = Instrument_Sans({
+  weight: ["400", "500", "600", "700"],
+  subsets: ["latin"],
+  variable: "--font-cnm-body",
+  display: "swap",
+});
+
+const redHatMono = Red_Hat_Mono({
+  weight: ["400", "500"],
+  subsets: ["latin"],
+  variable: "--font-cnm-mono",
   display: "swap",
 });
 
@@ -168,7 +189,10 @@ export default function RootLayout({
   ];
 
   return (
-    <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
+    <html
+      lang="en"
+      className={`${inter.variable} ${outfit.variable} ${alatsi.variable} ${instrumentSans.variable} ${redHatMono.variable}`}
+    >
       <head>
         <script
           type="application/ld+json"

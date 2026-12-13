@@ -1,25 +1,67 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CoachingGalleryItem } from "@/lib/api";
+import { ChevronLeftIcon, ChevronRightIcon, CloseIcon } from "./CoachingProfileIcons";
 
 interface CoachingGalleryProps {
   coachingName: string;
   items: CoachingGalleryItem[];
 }
 
+function normalizeCategoryBucket(item: CoachingGalleryItem): { key: string; label: string } {
+  const cat = (item.category || "photo").toLowerCase();
+  const cap = (item.caption || "").toLowerCase();
+  if (cat === "banner" || cat === "signboard") return { key: "campus", label: "Campus" };
+  if (cat === "classroom" || cap.includes("classroom") || cap.includes("board")) {
+    return { key: "classroom", label: "Classroom" };
+  }
+  if (cat === "logo") return { key: "logo", label: "Identity" };
+  return { key: "gallery", label: "Photos" };
+}
+
 export default function CoachingGallery({ coachingName, items }: CoachingGalleryProps) {
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
   const touchStartX = useRef<number | null>(null);
+
+  const buckets = useMemo(() => {
+    const counts = new Map<string, { key: string; label: string; count: number }>();
+    items.forEach((it) => {
+      const b = normalizeCategoryBucket(it);
+      const cur = counts.get(b.key);
+      counts.set(b.key, { key: b.key, label: b.label, count: (cur?.count || 0) + 1 });
+    });
+    return Array.from(counts.values());
+  }, [items]);
+
+  const filteredItems = useMemo(() => {
+    if (selectedCategory === "all") return items;
+    return items.filter((it) => normalizeCategoryBucket(it).key === selectedCategory);
+  }, [items, selectedCategory]);
 
   const count = items.length;
   const close = useCallback(() => setActiveIndex(null), []);
   const prev = useCallback(() => {
+    if (count === 0) return;
     setActiveIndex((cur) => (cur === null ? null : (cur - 1 + count) % count));
   }, [count]);
   const next = useCallback(() => {
+    if (count === 0) return;
     setActiveIndex((cur) => (cur === null ? null : (cur + 1) % count));
   }, [count]);
+
+  useEffect(() => {
+    const onOpenEvent = (e: Event) => {
+      const custom = e as CustomEvent<{ index?: number }>;
+      const targetIdx = typeof custom.detail?.index === "number" ? custom.detail.index : 0;
+      if (items.length > 0) {
+        setActiveIndex(Math.max(0, Math.min(items.length - 1, targetIdx)));
+      }
+    };
+    window.addEventListener("cnm:open-lightbox", onOpenEvent);
+    return () => window.removeEventListener("cnm:open-lightbox", onOpenEvent);
+  }, [items.length]);
 
   useEffect(() => {
     if (activeIndex === null) return;
@@ -35,65 +77,125 @@ export default function CoachingGallery({ coachingName, items }: CoachingGallery
   if (count === 0) return null;
 
   const activeItem = activeIndex !== null ? items[activeIndex] : null;
+  const showFeatureTile = filteredItems.length >= 3;
 
   return (
     <>
       <section
+        id="gallery"
         aria-label="Campus and classroom gallery"
-        className="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-xs"
+        className="bg-white border border-[#CBD5E1] rounded-xl p-4 sm:p-6 flex flex-col gap-4"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <h2 className="font-display font-bold text-xl text-slate-900">
+            <h2 className="font-cnm-display text-[20px] sm:text-[22px] text-[#00142F] leading-tight">
               Campus &amp; Classroom Gallery
             </h2>
-            <p className="text-xs text-slate-600 mt-1">
-              Verified photos from {coachingName}. Tap any photo to inspect full screen.
+            <p className="font-cnm-body text-[13.5px] text-[#475569] mt-0.5">
+              Authentic photographs uploaded for {coachingName}. Tap any photo to zoom.
             </p>
           </div>
-          <span
-            className="inline-flex items-center px-3 py-1 rounded-full text-xs font-bold text-white"
-            style={{ backgroundColor: "#4C1D95" }}
-          >
-            {count} {count === 1 ? "Photo" : "Photos"}
-          </span>
+
+          {buckets.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Gallery categories">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedCategory === "all"}
+                onClick={() => setSelectedCategory("all")}
+                className={`px-3 py-1 rounded text-[12px] font-semibold transition-colors duration-150 cursor-pointer ${
+                  selectedCategory === "all"
+                    ? "bg-[#00142F] text-white"
+                    : "bg-[#F1F5F9] text-[#475569] hover:text-[#00142F]"
+                }`}
+              >
+                All ({count})
+              </button>
+              {buckets.map((b) => (
+                <button
+                  key={b.key}
+                  type="button"
+                  role="tab"
+                  aria-selected={selectedCategory === b.key}
+                  onClick={() => setSelectedCategory(b.key)}
+                  className={`px-3 py-1 rounded text-[12px] font-semibold transition-colors duration-150 cursor-pointer ${
+                    selectedCategory === b.key
+                      ? "bg-[#00142F] text-white"
+                      : "bg-[#F1F5F9] text-[#475569] hover:text-[#00142F]"
+                  }`}
+                >
+                  {b.label} ({b.count})
+                </button>
+              ))}
+            </div>
+          )}
+        </header>
+
+        {/* Desktop & Tablet Editorial Bento Grid */}
+        <div className="hidden sm:grid sm:grid-cols-3 gap-3">
+          {filteredItems.map((item, fIdx) => {
+            const masterIdx = items.findIndex((x) => x.id === item.id && x.url === item.url);
+            const openIdx = masterIdx >= 0 ? masterIdx : fIdx;
+            const isHeroTile = showFeatureTile && fIdx === 0;
+            return (
+              <button
+                key={item.id || `${item.url}-${fIdx}`}
+                type="button"
+                onClick={() => setActiveIndex(openIdx)}
+                aria-label={`View ${item.caption || `${coachingName} photo ${openIdx + 1}`}`}
+                className={`group relative overflow-hidden rounded-lg border border-[#CBD5E1] bg-[#F1F5F9] cursor-pointer text-left focus:outline-none focus:ring-2 focus:ring-[#1D4ED8] ${
+                  isHeroTile ? "sm:col-span-2 sm:row-span-2 aspect-[4/3] sm:aspect-auto sm:min-h-[260px]" : "aspect-[4/3]"
+                }`}
+              >
+                <img
+                  src={item.url}
+                  alt={item.caption || `${coachingName} ${item.category || "campus"} view`}
+                  loading="lazy"
+                  className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-200 motion-reduce:transition-none"
+                />
+              </button>
+            );
+          })}
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {items.map((item, idx) => (
-            <button
-              key={item.id || `${item.url}-${idx}`}
-              type="button"
-              onClick={() => setActiveIndex(idx)}
-              aria-label={`View ${item.caption || item.category || `photo ${idx + 1}`}`}
-              className="group relative aspect-[4/3] min-h-[44px] w-full overflow-hidden rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-[#4C1D95] text-left transition-transform duration-200 motion-reduce:transition-none hover:scale-[1.01]"
-              style={{ backgroundColor: "#F4F4F8" }}
-            >
-              <img
-                src={item.url}
-                alt={item.caption || `${coachingName} ${item.category || "campus"} photo`}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-300 motion-reduce:transition-none group-hover:scale-105"
-              />
-              <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-slate-950/75 via-slate-950/20 to-transparent p-2.5">
-                <span
-                  className="inline-block rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-slate-950"
-                  style={{ backgroundColor: "#F59E0B" }}
-                >
-                  {(item.category || "photo").replace(/_/g, " ")}
-                </span>
-              </div>
-            </button>
-          ))}
+        {/* Mobile Compact 2x2 Grid with +N More Overflow */}
+        <div className="grid grid-cols-2 gap-2 sm:hidden">
+          {filteredItems.slice(0, 4).map((item, fIdx) => {
+            const masterIdx = items.findIndex((x) => x.id === item.id && x.url === item.url);
+            const openIdx = masterIdx >= 0 ? masterIdx : fIdx;
+            const hasMoreOverlay = fIdx === 3 && filteredItems.length > 4;
+            return (
+              <button
+                key={item.id || `${item.url}-m-${fIdx}`}
+                type="button"
+                onClick={() => setActiveIndex(openIdx)}
+                aria-label={`View ${item.caption || `${coachingName} photo ${openIdx + 1}`}`}
+                className="relative rounded-lg overflow-hidden border border-[#CBD5E1] bg-[#F1F5F9] aspect-[4/3] cursor-pointer"
+              >
+                <img
+                  src={item.url}
+                  alt={item.caption || `${coachingName} campus photo`}
+                  loading="lazy"
+                  className="w-full h-full object-cover"
+                />
+                {hasMoreOverlay && (
+                  <span className="absolute inset-0 bg-[#00142F]/65 text-white flex items-center justify-center font-semibold text-sm tabular-nums">
+                    +{filteredItems.length - 4} more
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </section>
 
+      {/* Editorial Deep Navy Lightbox Dialog */}
       {activeItem && activeIndex !== null && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label={`${coachingName} photo viewer`}
-          className="fixed inset-0 z-50 flex flex-col justify-between bg-slate-950/95 text-white p-4 sm:p-6"
+          className="fixed inset-0 z-[80] bg-[#00142F]/95 text-white flex flex-col justify-between p-4 sm:p-8"
           onTouchStart={(e) => {
             touchStartX.current = e.touches[0]?.clientX ?? null;
           }}
@@ -108,64 +210,71 @@ export default function CoachingGallery({ coachingName, items }: CoachingGallery
             touchStartX.current = null;
           }}
         >
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <div className="text-xs font-bold uppercase tracking-wider text-amber-400">
-                {activeIndex + 1} / {count} &bull; {(activeItem.category || "photo").replace(/_/g, " ")}
-              </div>
-              <div className="text-sm font-semibold text-white truncate">
-                {activeItem.caption || coachingName}
-              </div>
-            </div>
+          <div className="flex items-center justify-between gap-4">
+            <span className="font-cnm-mono text-sm font-medium text-[#D5E3FF] tabular-nums">
+              {activeIndex + 1} / {count}
+            </span>
             <button
               type="button"
               onClick={close}
-              aria-label="Close photo viewer"
-              className="min-h-[44px] min-w-[44px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white flex items-center justify-center"
+              aria-label="Close gallery"
+              className="w-10 h-10 rounded-full bg-[#0F294A] hover:bg-[#1D4ED8] text-white flex items-center justify-center transition-colors cursor-pointer"
             >
-              Close ✕
+              <CloseIcon className="w-5 h-5" />
             </button>
           </div>
 
-          <div className="flex-1 flex items-center justify-center my-4 min-h-0">
-            <img
-              src={activeItem.url}
-              alt={activeItem.caption || coachingName}
-              className="max-h-full max-w-full rounded-xl object-contain select-none"
-            />
-          </div>
-
-          {count > 1 && (
-            <div className="flex items-center justify-between gap-3 max-w-md w-full mx-auto">
+          <div className="flex-1 flex items-center justify-center gap-3 sm:gap-6 my-4 min-h-0">
+            {count > 1 && (
               <button
                 type="button"
                 onClick={prev}
-                className="min-h-[44px] min-w-[44px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white"
+                aria-label="Previous photo"
+                className="hidden sm:flex w-11 h-11 rounded-full bg-[#0F294A] hover:bg-[#1D4ED8] text-white items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
-                &larr; Prev
+                <ChevronLeftIcon className="w-5 h-5" />
               </button>
-              <div className="flex items-center gap-1.5 overflow-x-auto px-2">
-                {items.map((it, idx) => (
-                  <button
-                    key={it.id || idx}
-                    type="button"
-                    aria-label={`Jump to photo ${idx + 1}`}
-                    onClick={() => setActiveIndex(idx)}
-                    className={`h-2.5 rounded-full transition-all motion-reduce:transition-none ${
-                      idx === activeIndex ? "w-6 bg-amber-400" : "w-2.5 bg-white/40"
-                    }`}
-                  />
-                ))}
-              </div>
+            )}
+            <img
+              src={activeItem.url}
+              alt={activeItem.caption || coachingName}
+              className="max-h-[75vh] max-w-full sm:max-w-[80vw] rounded-lg object-contain select-none"
+            />
+            {count > 1 && (
               <button
                 type="button"
                 onClick={next}
-                className="min-h-[44px] min-w-[44px] px-4 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white"
+                aria-label="Next photo"
+                className="hidden sm:flex w-11 h-11 rounded-full bg-[#0F294A] hover:bg-[#1D4ED8] text-white items-center justify-center shrink-0 transition-colors cursor-pointer"
               >
-                Next &rarr;
+                <ChevronRightIcon className="w-5 h-5" />
               </button>
+            )}
+          </div>
+
+          <div className="flex flex-col items-center gap-3">
+            <div className="text-center text-sm text-[#D5E3FF] max-w-2xl">
+              {activeItem.caption || coachingName}
             </div>
-          )}
+            {count > 1 && (
+              <div className="flex sm:hidden items-center justify-between gap-4 w-full max-w-xs">
+                <button
+                  type="button"
+                  onClick={prev}
+                  className="px-4 py-2 rounded bg-[#0F294A] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={next}
+                  className="px-4 py-2 rounded bg-[#0F294A] text-white text-xs font-semibold cursor-pointer"
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       )}
     </>
