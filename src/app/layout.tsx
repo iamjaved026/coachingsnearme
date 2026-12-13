@@ -35,6 +35,7 @@ const redHatMono = Red_Hat_Mono({
 
 import { constructMetadata } from "@/config/seo";
 import { siteConfig } from "@/config/site";
+import { Analytics } from '@vercel/analytics/next';
 
 const verificationOther: Record<string, string> = {};
 if (process.env.NEXT_PUBLIC_BING_SITE_VERIFICATION) {
@@ -197,7 +198,10 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
       </head>
-      <body className="antialiased">{children}</body>
+      <body className="antialiased">
+        {children}
+        <Analytics />
+      </body>
     </html>
   );
 }
