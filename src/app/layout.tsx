@@ -22,14 +22,12 @@ const alatsi = Alatsi({
 });
 
 const instrumentSans = Instrument_Sans({
-  weight: ["400", "500", "600", "700"],
   subsets: ["latin"],
   variable: "--font-cnm-body",
   display: "swap",
 });
 
 const redHatMono = Red_Hat_Mono({
-  weight: ["400", "500"],
   subsets: ["latin"],
   variable: "--font-cnm-mono",
   display: "swap",
